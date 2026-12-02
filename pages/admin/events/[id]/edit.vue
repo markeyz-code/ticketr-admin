@@ -314,12 +314,37 @@
                 <Plus class="w-3.5 h-3.5" /> Add gallery images
                 <input type="file" accept="image/png,image/jpeg,image/webp" multiple class="sr-only" @change="uploadGallery" />
               </label>
+              <button v-if="event.bannerUrl" type="button" class="btn-ghost btn-sm text-coral" @click="removeCover">
+                <Trash2 class="w-3.5 h-3.5" /> Remove cover
+              </button>
             </div>
-            <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
-              <div v-for="(image, index) in event.carouselImages || []" :key="image + index" class="relative aspect-square rounded-lg overflow-hidden border border-line">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div
+                v-for="(image, index) in event.carouselImages || []"
+                :key="image + index"
+                class="group relative aspect-square rounded-lg overflow-hidden border border-line bg-ink/5"
+              >
                 <img :src="image" alt="" class="w-full h-full object-cover" />
+                <span v-if="event.bannerUrl === image" class="absolute top-1.5 left-1.5 chip-lime !text-[8px] !px-1.5 !py-0.5">Cover</span>
+                <div class="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-ink/70 p-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition">
+                  <button type="button" class="rounded-md bg-white/95 p-1.5 text-ink hover:bg-lime" title="Use as cover" @click="setCoverFromGallery(index)">
+                    <Star class="w-3.5 h-3.5" />
+                  </button>
+                  <button type="button" class="rounded-md bg-white/95 p-1.5 text-ink hover:bg-paper disabled:opacity-40" title="Move left" :disabled="index === 0" @click="moveGalleryImage(index, -1)">
+                    <ArrowLeft class="w-3.5 h-3.5" />
+                  </button>
+                  <button type="button" class="rounded-md bg-white/95 p-1.5 text-ink hover:bg-paper disabled:opacity-40" title="Move right" :disabled="index === (event.carouselImages || []).length - 1" @click="moveGalleryImage(index, 1)">
+                    <ArrowRight class="w-3.5 h-3.5" />
+                  </button>
+                  <button type="button" class="rounded-md bg-white/95 p-1.5 text-coral hover:bg-coral/10" title="Delete image" @click="removeGalleryImage(index)">
+                    <Trash2 class="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
+            <p v-if="!(event.carouselImages || []).length" class="text-[11.5px] text-muted">
+              No gallery images uploaded yet. Add images, then choose one as the cover or reorder them.
+            </p>
 
             <div class="rounded-xl border border-line bg-paper/40 p-3.5 space-y-3">
               <div class="flex items-center justify-between">
@@ -426,7 +451,7 @@
 </template>
 
 <script setup lang="ts">
-import { AlertTriangle, ArrowDown, ArrowUp, ExternalLink, ImagePlus, Plus, ScanLine, Ticket, Trash2, Users } from 'lucide-vue-next';
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, ImagePlus, Plus, ScanLine, Star, Ticket, Trash2, Users } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
 definePageMeta({ layout: 'admin' });
@@ -679,6 +704,49 @@ async function changeStatus(status: string) {
   } catch (err) {
     toast.error(errorMessage(err));
   }
+}
+
+async function saveMedia(payload: Record<string, any>, message: string) {
+  try {
+    await apiRequest(`/events/${eventId.value}/details`, { method: 'PATCH', body: payload });
+    toast.success(message);
+    await load();
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
+async function removeCover() {
+  if (!confirm('Remove the current cover image? The first gallery image will be used if available.')) return;
+  await saveMedia({ bannerUrl: '' }, 'Cover removed');
+}
+
+async function setCoverFromGallery(index: number) {
+  const image = (event.value?.carouselImages || [])[index];
+  if (!image) return;
+  await saveMedia({ bannerUrl: image }, 'Cover updated');
+}
+
+async function moveGalleryImage(index: number, direction: number) {
+  const images = [...(event.value?.carouselImages || [])];
+  const target = index + direction;
+  if (target < 0 || target >= images.length) return;
+  [images[index], images[target]] = [images[target], images[index]];
+  await saveMedia({ carouselImages: images }, 'Gallery reordered');
+}
+
+async function removeGalleryImage(index: number) {
+  const images = [...(event.value?.carouselImages || [])];
+  const image = images[index];
+  if (!confirm('Delete this gallery image?')) return;
+  images.splice(index, 1);
+  await saveMedia(
+    {
+      carouselImages: images,
+      ...(event.value?.bannerUrl === image ? { bannerUrl: '' } : {}),
+    },
+    'Gallery image deleted',
+  );
 }
 
 async function uploadCover(event: Event) {
