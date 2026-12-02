@@ -160,6 +160,30 @@
                 </div>
               </div>
 
+              <div class="grid sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label class="label">Markup ({{ tier.markupFeeType === 'PERCENTAGE' ? '%' : '₦' }})</label>
+                  <input v-model.number="tier.markupFee" type="number" min="0" step="0.5" class="input !py-2.5" @change="updateTier(tier)" />
+                </div>
+                <div>
+                  <label class="label">Markup type</label>
+                  <select v-model="tier.markupFeeType" class="input !py-2.5" @change="updateTier(tier)">
+                    <option value="FLAT">Flat per ticket</option>
+                    <option value="PERCENTAGE">Percent of price</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="label">Who pays</label>
+                  <select v-model="tier.markupStrategy" class="input !py-2.5" @change="updateTier(tier)">
+                    <option value="ADD_TO_FEE">Buyer pays</option>
+                    <option value="DEDUCT_FROM_FEE">Deduct from payout</option>
+                  </select>
+                </div>
+              </div>
+              <p class="text-[10.5px] text-muted leading-relaxed">
+                Per-ticket platform markup. Buyer pays adds a visible fee at checkout; deduct from payout reduces your net.
+              </p>
+
               <div class="grid grid-cols-3 gap-2 text-center text-[10.5px]">
                 <div class="rounded-lg bg-paper border border-line py-1.5">
                   <p class="font-bold text-ink">{{ tier.soldCount || 0 }}</p>
@@ -316,6 +340,12 @@ async function load() {
   loadError.value = '';
   try {
     const data = await apiRequest<any>(`/events/${eventId.value}`);
+    data.tiers = (data.tiers || []).map((tier: any) => ({
+      ...tier,
+      markupFee: Number(tier.markupFee) || 0,
+      markupFeeType: tier.markupFeeType || 'FLAT',
+      markupStrategy: tier.markupStrategy || 'ADD_TO_FEE',
+    }));
     event.value = data;
     hydrateForm(data);
   } catch (err) {
@@ -374,6 +404,9 @@ async function updateTier(tier: any) {
         capacity: Number(tier.capacity),
         maxPerPurchase: Number(tier.maxPerPurchase),
         isActive: tier.isActive === true || tier.isActive === 'true',
+        markupFee: Number(tier.markupFee) || 0,
+        markupFeeType: tier.markupFeeType || 'FLAT',
+        markupStrategy: tier.markupStrategy || 'ADD_TO_FEE',
       },
     });
     await load();
@@ -388,7 +421,15 @@ async function addTier() {
   try {
     await apiRequest(`/events/${eventId.value}/tiers`, {
       method: 'POST',
-      body: { name: `New tier ${(event.value?.tiers?.length || 0) + 1}`, price: 0, capacity: 50, maxPerPurchase: 5 },
+      body: {
+        name: `New tier ${(event.value?.tiers?.length || 0) + 1}`,
+        price: 0,
+        capacity: 50,
+        maxPerPurchase: 5,
+        markupFee: 0,
+        markupFeeType: 'FLAT',
+        markupStrategy: 'ADD_TO_FEE',
+      },
     });
     await load();
   } catch (err) {
