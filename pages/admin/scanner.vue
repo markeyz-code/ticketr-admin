@@ -252,7 +252,16 @@ const resultTone = computed(() => {
       bg: 'bg-forest/[0.06]',
       iconWrap: 'bg-forest text-lime',
       kicker: 'text-forest',
-      label: 'Admit — valid ticket',
+      label: result.value.reentry ? 'Admit — re-entry' : 'Admit — valid ticket',
+    };
+  }
+  if (result.value.reentryTooSoon) {
+    return {
+      border: 'border-amber-300',
+      bg: 'bg-amber-50',
+      iconWrap: 'bg-amber-400 text-ink',
+      kicker: 'text-amber-700',
+      label: 'Refuse — re-entry too soon',
     };
   }
   if (result.value.alreadyCheckedIn) {

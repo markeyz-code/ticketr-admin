@@ -411,6 +411,31 @@
 
             <div class="divider" />
 
+            <h3 class="font-display text-lg font-semibold text-ink">Re-entry</h3>
+            <label class="flex items-start gap-2.5 text-[12.5px] text-ink cursor-pointer">
+              <input v-model="form.reentryEnabled" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-line text-forest focus:ring-forest" />
+              <span>
+                Allow one re-entry after leaving
+                <span class="block text-[11px] text-muted">The same QR can be scanned again after the cooldown; immediate duplicate scans are still refused.</span>
+              </span>
+            </label>
+            <div v-if="form.reentryEnabled" class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="label">Cooldown (minutes)</label>
+                <input v-model.number="form.reentryCooldownMinutes" type="number" min="1" max="180" class="input !py-2.5" />
+              </div>
+              <div>
+                <label class="label">Max re-entries</label>
+                <input v-model.number="form.reentryMax" type="number" min="1" max="10" class="input !py-2.5" />
+              </div>
+            </div>
+            <p class="text-[10.5px] text-muted leading-relaxed">
+              Use a cooldown long enough to stop someone standing at the gate from reusing a screenshot.
+              Changes apply to subsequent scans.
+            </p>
+
+            <div class="divider" />
+
             <h3 class="font-display text-lg font-semibold text-ink">Resale & policies</h3>
             <label class="flex items-start gap-2.5 text-[12.5px] text-ink cursor-pointer">
               <input v-model="form.resaleEnabled" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-line text-forest focus:ring-forest" />
@@ -488,6 +513,9 @@ const form = reactive({
   coverHeight: 520,
   coverFit: 'cover',
   coverPosition: 'center',
+  reentryEnabled: false,
+  reentryCooldownMinutes: 10,
+  reentryMax: 1,
   formSettings: {
     requireDepartment: true,
     departmentLabel: 'Department / Association',
@@ -526,6 +554,9 @@ function hydrateForm(source: any) {
   form.coverHeight = Number(source.coverHeight) || 520;
   form.coverFit = source.coverFit === 'contain' ? 'contain' : 'cover';
   form.coverPosition = source.coverPosition || 'center';
+  form.reentryEnabled = source.reentryEnabled === true;
+  form.reentryCooldownMinutes = Number(source.reentryCooldownMinutes) || 10;
+  form.reentryMax = Number(source.reentryMax) || 1;
   const settings = source.formSettings || {};
   form.formSettings.requireDepartment = settings.requireDepartment !== false;
   form.formSettings.departmentLabel = settings.departmentLabel || 'Department / Association';
@@ -609,6 +640,9 @@ async function saveDetails() {
         coverHeight: form.coverHeight,
         coverFit: form.coverFit,
         coverPosition: form.coverPosition,
+        reentryEnabled: form.reentryEnabled,
+        reentryCooldownMinutes: form.reentryCooldownMinutes,
+        reentryMax: form.reentryMax,
         formSettings: {
           requireDepartment: form.formSettings.requireDepartment,
           departmentLabel: form.formSettings.departmentLabel,
