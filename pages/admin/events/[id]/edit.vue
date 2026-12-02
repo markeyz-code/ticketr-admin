@@ -300,8 +300,11 @@
           </section>
 
           <!-- Media -->
-          <section class="surface p-4 sm:p-5 space-y-3">
-            <h3 class="font-display text-lg font-semibold text-ink">Media</h3>
+          <section class="surface p-4 sm:p-5 space-y-4">
+            <div>
+              <h3 class="font-display text-lg font-semibold text-ink">Media</h3>
+              <p class="text-[11.5px] text-muted mt-0.5">Control how the uploaded cover appears on the event page.</p>
+            </div>
             <div class="flex flex-wrap gap-2">
               <label class="btn-secondary btn-sm cursor-pointer">
                 <ImagePlus class="w-3.5 h-3.5" /> Replace cover
@@ -316,6 +319,55 @@
               <div v-for="(image, index) in event.carouselImages || []" :key="image + index" class="relative aspect-square rounded-lg overflow-hidden border border-line">
                 <img :src="image" alt="" class="w-full h-full object-cover" />
               </div>
+            </div>
+
+            <div class="rounded-xl border border-line bg-paper/40 p-3.5 space-y-3">
+              <div class="flex items-center justify-between">
+                <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Cover display</p>
+                <span class="text-[10.5px] text-muted">{{ form.coverHeight }}px</span>
+              </div>
+              <div class="grid sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label class="label">Height (px)</label>
+                  <input v-model.number="form.coverHeight" type="number" min="200" max="1200" step="10" class="input !py-2.5" />
+                </div>
+                <div>
+                  <label class="label">Image fit</label>
+                  <UiSelect v-model="form.coverFit" class="input !py-2.5">
+                    <option value="cover">Crop to fill</option>
+                    <option value="contain">Fit full image</option>
+                  </UiSelect>
+                </div>
+                <div>
+                  <label class="label">Focus point</label>
+                  <UiSelect v-model="form.coverPosition" class="input !py-2.5">
+                    <option value="center">Center</option>
+                    <option value="top">Top</option>
+                    <option value="bottom">Bottom</option>
+                    <option value="left">Left</option>
+                    <option value="right">Right</option>
+                    <option value="top left">Top left</option>
+                    <option value="top right">Top right</option>
+                    <option value="bottom left">Bottom left</option>
+                    <option value="bottom right">Bottom right</option>
+                  </UiSelect>
+                </div>
+              </div>
+              <input v-model.number="form.coverHeight" type="range" min="200" max="1200" step="10" class="w-full accent-forest" />
+              <div class="relative overflow-hidden rounded-lg border border-line bg-ink/5" :style="{ height: `${form.coverHeight}px` }">
+                <img
+                  v-if="event.bannerUrl || event.carouselImages?.length"
+                  :src="event.bannerUrl || event.carouselImages[0]"
+                  alt="Cover preview"
+                  class="w-full h-full"
+                  :style="{ objectFit: form.coverFit, objectPosition: form.coverPosition }"
+                />
+                <div v-else class="w-full h-full flex items-center justify-center text-[11.5px] text-muted">No cover image uploaded</div>
+              </div>
+              <p class="text-[10.5px] text-muted leading-relaxed">
+                “Crop to fill” fills the chosen height and uses the focus point. “Fit full image” shows the whole
+                flyer with empty space if needed. Save changes to publish this to the storefront.
+              </p>
             </div>
           </section>
         </div>
@@ -408,6 +460,9 @@ const form = reactive({
   resalePriceCapPercent: 100,
   transferPolicy: '',
   refundPolicy: '',
+  coverHeight: 520,
+  coverFit: 'cover',
+  coverPosition: 'center',
   formSettings: {
     requireDepartment: true,
     departmentLabel: 'Department / Association',
@@ -443,6 +498,9 @@ function hydrateForm(source: any) {
   form.resalePriceCapPercent = source.resalePriceCapPercent ?? 100;
   form.transferPolicy = source.transferPolicy || '';
   form.refundPolicy = source.refundPolicy || '';
+  form.coverHeight = Number(source.coverHeight) || 520;
+  form.coverFit = source.coverFit === 'contain' ? 'contain' : 'cover';
+  form.coverPosition = source.coverPosition || 'center';
   const settings = source.formSettings || {};
   form.formSettings.requireDepartment = settings.requireDepartment !== false;
   form.formSettings.departmentLabel = settings.departmentLabel || 'Department / Association';
@@ -523,6 +581,9 @@ async function saveDetails() {
         resalePriceCapPercent: form.resalePriceCapPercent,
         transferPolicy: form.transferPolicy,
         refundPolicy: form.refundPolicy,
+        coverHeight: form.coverHeight,
+        coverFit: form.coverFit,
+        coverPosition: form.coverPosition,
         formSettings: {
           requireDepartment: form.formSettings.requireDepartment,
           departmentLabel: form.formSettings.departmentLabel,
