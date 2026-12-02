@@ -112,7 +112,7 @@
           <header class="flex items-start justify-between gap-3">
             <div>
               <h3 class="font-display text-lg font-semibold text-ink">Ticket tiers</h3>
-              <p class="text-xs text-muted mt-0.5">Price in Naira. Capacity counts physical passes.</p>
+              <p class="text-xs text-muted mt-0.5">Price in Naira. Capacity counts physical passes. Platform markup is set by Ticketr admin.</p>
             </div>
             <button type="button" class="btn-secondary btn-sm" @click="addTier"><Plus class="w-3.5 h-3.5" /> Add tier</button>
           </header>
@@ -151,31 +151,6 @@
                 <input v-model.trim="tier.description" type="text" class="input !py-2.5" placeholder="Optional" />
               </div>
             </div>
-
-            <div class="grid sm:grid-cols-3 gap-3">
-              <div>
-                <label class="label">Markup ({{ tier.markupFeeType === 'PERCENTAGE' ? '%' : '₦' }})</label>
-                <input v-model.number="tier.markupFee" type="number" min="0" step="0.5" class="input !py-2.5" />
-              </div>
-              <div>
-                <label class="label">Markup type</label>
-                <select v-model="tier.markupFeeType" class="input !py-2.5">
-                  <option value="FLAT">Flat amount per ticket</option>
-                  <option value="PERCENTAGE">Percent of ticket price</option>
-                </select>
-              </div>
-              <div>
-                <label class="label">Who pays it</label>
-                <select v-model="tier.markupStrategy" class="input !py-2.5">
-                  <option value="ADD_TO_FEE">Buyer pays (added to total)</option>
-                  <option value="DEDUCT_FROM_FEE">Deduct from organizer payout</option>
-                </select>
-              </div>
-            </div>
-            <p class="text-[10.5px] text-muted leading-relaxed">
-              Markup is per ticket tier. “Buyer pays” adds it to the checkout total as a visible platform fee;
-              “Deduct from organizer payout” keeps the ticket price unchanged and reduces your net payout.
-            </p>
 
             <label class="flex items-center gap-2 text-[12px] font-medium text-muted cursor-pointer">
               <input v-model="tier.isCoupleTicket" type="checkbox" class="w-3.5 h-3.5 rounded border-line text-forest focus:ring-forest" />
@@ -328,9 +303,6 @@ const form = reactive({
       capacity: 100,
       maxPerPurchase: 5,
       isCoupleTicket: false,
-      markupFee: 0,
-      markupFeeType: 'FLAT',
-      markupStrategy: 'ADD_TO_FEE',
     },
   ],
   formSettings: {
@@ -359,8 +331,6 @@ const fieldErrors = computed(() => {
   if (!form.tiers.length) errors.tiers = 'Add at least one ticket tier.';
   else if (form.tiers.some((tier) => !tier.name || !(tier.capacity > 0) || tier.price === null)) {
     errors.tiers = 'Every tier needs a name, a price and a capacity of at least 1.';
-  } else if (form.tiers.some((tier) => Number(tier.markupFee) < 0 || !Number.isFinite(Number(tier.markupFee)))) {
-    errors.tiers = 'Markup must be zero or a positive number.';
   }
   return errors;
 });
@@ -396,9 +366,6 @@ function addTier() {
     capacity: 50,
     maxPerPurchase: 5,
     isCoupleTicket: false,
-    markupFee: 0,
-    markupFeeType: 'FLAT',
-    markupStrategy: 'ADD_TO_FEE',
   });
 }
 
@@ -456,9 +423,6 @@ async function submit() {
           capacity: Number(tier.capacity) || 1,
           maxPerPurchase: Number(tier.maxPerPurchase) || 5,
           isCoupleTicket: !!tier.isCoupleTicket,
-          markupFee: Number(tier.markupFee) || 0,
-          markupFeeType: tier.markupFeeType || 'FLAT',
-          markupStrategy: tier.markupStrategy || 'ADD_TO_FEE',
         })),
       ),
     );

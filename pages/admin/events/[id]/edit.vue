@@ -102,7 +102,7 @@
             <div class="flex items-center justify-between gap-2">
               <div>
                 <h3 class="font-display text-lg font-semibold text-ink">Ticket tiers</h3>
-                <p class="text-[11.5px] text-muted">Price is locked once a tier has sales.</p>
+                <p class="text-[11.5px] text-muted">Price is locked once a tier has sales. Platform markup is set by Ticketr.</p>
               </div>
               <button class="btn-secondary btn-sm" type="button" @click="addTier">
                 <Plus class="w-3.5 h-3.5" /> Add tier
@@ -115,6 +115,9 @@
                   <p class="text-[12.5px] font-semibold text-ink">{{ tier.name }}</p>
                   <UiBadge :value="tier.isActive ? 'ACTIVE' : 'DRAFT'" class="!text-[8px] !px-1.5 !py-0.5" />
                   <span v-if="tier.isCoupleTicket" class="chip-lime !text-[8px] !px-1.5">Couple</span>
+                  <span v-if="Number(tier.markupFee) > 0" class="chip-soft !text-[8px] !px-1.5">
+                    Fee {{ tier.markupFeeType === 'PERCENTAGE' ? `${tier.markupFee}%` : formatMoney(tier.markupFee) }}
+                  </span>
                 </div>
                 <button
                   class="btn-ghost btn-sm text-coral"
@@ -160,30 +163,6 @@
                 </div>
               </div>
 
-              <div class="grid sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label class="label">Markup ({{ tier.markupFeeType === 'PERCENTAGE' ? '%' : '₦' }})</label>
-                  <input v-model.number="tier.markupFee" type="number" min="0" step="0.5" class="input !py-2.5" @change="updateTier(tier)" />
-                </div>
-                <div>
-                  <label class="label">Markup type</label>
-                  <select v-model="tier.markupFeeType" class="input !py-2.5" @change="updateTier(tier)">
-                    <option value="FLAT">Flat per ticket</option>
-                    <option value="PERCENTAGE">Percent of price</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="label">Who pays</label>
-                  <select v-model="tier.markupStrategy" class="input !py-2.5" @change="updateTier(tier)">
-                    <option value="ADD_TO_FEE">Buyer pays</option>
-                    <option value="DEDUCT_FROM_FEE">Deduct from payout</option>
-                  </select>
-                </div>
-              </div>
-              <p class="text-[10.5px] text-muted leading-relaxed">
-                Per-ticket platform markup. Buyer pays adds a visible fee at checkout; deduct from payout reduces your net.
-              </p>
-
               <div class="grid grid-cols-3 gap-2 text-center text-[10.5px]">
                 <div class="rounded-lg bg-paper border border-line py-1.5">
                   <p class="font-bold text-ink">{{ tier.soldCount || 0 }}</p>
@@ -201,6 +180,69 @@
             </div>
 
             <p v-if="tierError" class="field-error">{{ tierError }}</p>
+          </section>
+
+          <!-- Attendee questions -->
+          <section class="surface p-4 sm:p-5 space-y-3">
+            <div>
+              <h3 class="font-display text-lg font-semibold text-ink">Attendee questions</h3>
+              <p class="text-[11.5px] text-muted mt-0.5">
+                Extra details collected per pass at checkout. Name and email are always collected automatically.
+              </p>
+            </div>
+
+            <label class="flex items-center gap-2 text-[12.5px] font-medium text-ink cursor-pointer">
+              <input v-model="form.formSettings.requireDepartment" type="checkbox" class="w-4 h-4 rounded border-line text-forest focus:ring-forest" />
+              Ask for a department / association
+            </label>
+
+            <div v-if="form.formSettings.requireDepartment" class="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label class="label">Label</label>
+                <input v-model.trim="form.formSettings.departmentLabel" type="text" class="input !py-2.5" placeholder="Department" />
+              </div>
+              <div>
+                <label class="label">Options</label>
+                <input v-model.trim="form.formSettings.departmentOptionsText" type="text" class="input !py-2.5" placeholder="EDM, TVESA, ULSESA" />
+              </div>
+            </div>
+
+            <div class="divider" />
+
+            <div class="flex items-center justify-between">
+              <p class="text-[13px] font-semibold text-ink">Custom fields</p>
+              <button
+                type="button"
+                class="btn-ghost btn-sm"
+                @click="form.formSettings.customFields.push({ name: '', label: '', type: 'text', required: false, optionsText: '' })"
+              >
+                <Plus class="w-3.5 h-3.5" /> Add field
+              </button>
+            </div>
+
+            <p v-if="!form.formSettings.customFields.length" class="text-[11.5px] text-muted">
+              No custom attendee questions yet.
+            </p>
+
+            <div v-for="(field, index) in form.formSettings.customFields" :key="index" class="rounded-xl border border-line p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">Field {{ index + 1 }}</span>
+                <button type="button" class="text-coral" @click="form.formSettings.customFields.splice(index, 1)">
+                  <Trash2 class="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div class="grid sm:grid-cols-2 gap-2.5">
+                <input v-model.trim="field.label" type="text" class="input !py-2.5" placeholder="Label (e.g. Meal preference)" />
+                <select v-model="field.type" class="input !py-2.5">
+                  <option value="text">Short text</option>
+                  <option value="select">Dropdown</option>
+                </select>
+              </div>
+              <input v-if="field.type === 'select'" v-model="field.optionsText" type="text" class="input !py-2.5" placeholder="Options, comma separated" />
+              <label class="flex items-center gap-2 text-[12px] text-muted">
+                <input v-model="field.required" type="checkbox" class="w-3.5 h-3.5 rounded border-line text-forest focus:ring-forest" /> Required
+              </label>
+            </div>
           </section>
 
           <!-- Media -->
@@ -312,6 +354,18 @@ const form = reactive({
   resalePriceCapPercent: 100,
   transferPolicy: '',
   refundPolicy: '',
+  formSettings: {
+    requireDepartment: true,
+    departmentLabel: 'Department / Association',
+    departmentOptionsText: '',
+    customFields: [] as Array<{
+      name: string;
+      label: string;
+      type: 'text' | 'select';
+      required: boolean;
+      optionsText: string;
+    }>,
+  },
 });
 
 const storefrontLink = computed(() => {
@@ -333,6 +387,17 @@ function hydrateForm(source: any) {
   form.resalePriceCapPercent = source.resalePriceCapPercent ?? 100;
   form.transferPolicy = source.transferPolicy || '';
   form.refundPolicy = source.refundPolicy || '';
+  const settings = source.formSettings || {};
+  form.formSettings.requireDepartment = settings.requireDepartment !== false;
+  form.formSettings.departmentLabel = settings.departmentLabel || 'Department / Association';
+  form.formSettings.departmentOptionsText = (settings.departmentOptions || []).join(', ');
+  form.formSettings.customFields = (settings.customFields || []).map((field: any) => ({
+    name: field.name || '',
+    label: field.label || '',
+    type: field.type === 'select' ? 'select' : 'text',
+    required: !!field.required,
+    optionsText: (field.options || []).join(', '),
+  }));
 }
 
 async function load() {
@@ -380,6 +445,30 @@ async function saveDetails() {
         resalePriceCapPercent: form.resalePriceCapPercent,
         transferPolicy: form.transferPolicy,
         refundPolicy: form.refundPolicy,
+        formSettings: {
+          requireDepartment: form.formSettings.requireDepartment,
+          departmentLabel: form.formSettings.departmentLabel,
+          departmentOptions: form.formSettings.departmentOptionsText
+            .split(',')
+            .map((option) => option.trim())
+            .filter(Boolean),
+          customFields: form.formSettings.customFields
+            .filter((field) => field.label)
+            .map((field, index) => ({
+              name:
+                field.name ||
+                field.label
+                  .toLowerCase()
+                  .trim()
+                  .replace(/[^a-z0-9]+/g, '_')
+                  .replace(/^_|_$/g, '') ||
+                `field_${index}`,
+              label: field.label,
+              type: field.type,
+              required: field.required,
+              options: field.optionsText.split(',').map((option) => option.trim()).filter(Boolean),
+            })),
+        },
       },
     });
     savedFlash.value = true;
@@ -404,9 +493,6 @@ async function updateTier(tier: any) {
         capacity: Number(tier.capacity),
         maxPerPurchase: Number(tier.maxPerPurchase),
         isActive: tier.isActive === true || tier.isActive === 'true',
-        markupFee: Number(tier.markupFee) || 0,
-        markupFeeType: tier.markupFeeType || 'FLAT',
-        markupStrategy: tier.markupStrategy || 'ADD_TO_FEE',
       },
     });
     await load();
@@ -426,9 +512,6 @@ async function addTier() {
         price: 0,
         capacity: 50,
         maxPerPurchase: 5,
-        markupFee: 0,
-        markupFeeType: 'FLAT',
-        markupStrategy: 'ADD_TO_FEE',
       },
     });
     await load();
