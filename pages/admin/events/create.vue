@@ -180,7 +180,17 @@
             </div>
             <div>
               <label class="label">Options</label>
-              <input v-model="form.formSettings.departmentOptionsText" type="text" class="input !py-2.5" placeholder="EDM, TVESA, ULSESA" />
+              <div class="space-y-2">
+                <div v-for="(option, optionIndex) in form.formSettings.departmentOptions" :key="optionIndex" class="flex items-center gap-2">
+                  <input v-model.trim="form.formSettings.departmentOptions[optionIndex]" type="text" class="input !py-2.5" :placeholder="`Option ${optionIndex + 1}`" />
+                  <button type="button" class="btn-ghost !p-2 text-coral shrink-0" title="Remove option" @click="form.formSettings.departmentOptions.splice(optionIndex, 1)">
+                    <Trash2 class="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <button type="button" class="btn-secondary btn-sm" @click="form.formSettings.departmentOptions.push('')">
+                  <Plus class="w-3.5 h-3.5" /> Add option
+                </button>
+              </div>
             </div>
           </div>
 
@@ -227,8 +237,18 @@
               </div>
             </div>
             <div v-if="['select', 'radio'].includes(field.type)">
-              <label class="label">Options (comma separated)</label>
-              <input v-model="field.optionsText" type="text" class="input !py-2.5" placeholder="Option one, Option two, Option three" />
+              <label class="label">Options</label>
+              <div class="space-y-2">
+                <div v-for="(option, optionIndex) in field.options" :key="optionIndex" class="flex items-center gap-2">
+                  <input v-model.trim="field.options[optionIndex]" type="text" class="input !py-2.5" :placeholder="`Option ${optionIndex + 1}`" />
+                  <button type="button" class="btn-ghost !p-2 text-coral shrink-0" title="Remove option" @click="field.options.splice(optionIndex, 1)">
+                    <Trash2 class="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <button type="button" class="btn-secondary btn-sm" @click="field.options.push('')">
+                  <Plus class="w-3.5 h-3.5" /> Add option
+                </button>
+              </div>
             </div>
             <div class="grid sm:grid-cols-2 gap-2.5">
               <div>
@@ -342,13 +362,13 @@ const form = reactive({
   formSettings: {
     requireDepartment: false,
     departmentLabel: 'Department / Association',
-    departmentOptionsText: '',
+    departmentOptions: [] as string[],
     customFields: [] as Array<{
       name: string;
       label: string;
       type: 'text' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'number' | 'email' | 'tel' | 'date';
       required: boolean;
-      optionsText: string;
+      options: string[];
       placeholder: string;
       helpText: string;
     }>,
@@ -392,7 +412,7 @@ function addCustomField() {
     label: '',
     type: 'text',
     required: false,
-    optionsText: '',
+    options: [],
     placeholder: '',
     helpText: '',
   });
@@ -494,8 +514,7 @@ async function submit() {
       JSON.stringify({
         requireDepartment: form.formSettings.requireDepartment,
         departmentLabel: form.formSettings.departmentLabel,
-        departmentOptions: form.formSettings.departmentOptionsText
-          .split(',')
+        departmentOptions: form.formSettings.departmentOptions
           .map((option) => option.trim())
           .filter(Boolean),
         customFields: form.formSettings.customFields
@@ -505,7 +524,7 @@ async function submit() {
             label: field.label,
             type: field.type,
             required: field.required,
-            options: field.optionsText.split(',').map((option) => option.trim()).filter(Boolean),
+            options: field.options.map((option) => option.trim()).filter(Boolean),
             placeholder: field.placeholder || '',
             helpText: field.helpText || '',
           })),
