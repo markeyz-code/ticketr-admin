@@ -188,24 +188,58 @@
 
           <div class="flex items-center justify-between">
             <p class="text-[13px] font-semibold text-ink">Custom fields</p>
-            <button type="button" class="btn-ghost btn-sm" @click="form.formSettings.customFields.push({ name: '', label: '', type: 'text', required: false, optionsText: '' })">
+            <button type="button" class="btn-ghost btn-sm" @click="addCustomField">
               <Plus class="w-3.5 h-3.5" /> Add field
             </button>
           </div>
 
           <div v-for="(field, index) in form.formSettings.customFields" :key="index" class="rounded-xl border border-line p-3.5 space-y-2.5">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">Field {{ index + 1 }}</span>
-              <button type="button" class="text-coral" @click="form.formSettings.customFields.splice(index, 1)"><Trash2 class="w-3.5 h-3.5" /></button>
+              <div class="flex items-center gap-1">
+                <button type="button" class="btn-ghost !p-1.5" :disabled="index === 0" title="Move up" @click="moveCustomField(index, -1)">
+                  <ArrowUp class="w-3.5 h-3.5" />
+                </button>
+                <button type="button" class="btn-ghost !p-1.5" :disabled="index === form.formSettings.customFields.length - 1" title="Move down" @click="moveCustomField(index, 1)">
+                  <ArrowDown class="w-3.5 h-3.5" />
+                </button>
+                <button type="button" class="text-coral p-1.5" title="Remove field" @click="form.formSettings.customFields.splice(index, 1)"><Trash2 class="w-3.5 h-3.5" /></button>
+              </div>
             </div>
             <div class="grid sm:grid-cols-2 gap-2.5">
-              <input v-model.trim="field.label" type="text" class="input !py-2.5" placeholder="Label (e.g. Meal preference)" />
-              <UiSelect v-model="field.type" class="input !py-2.5">
-                <option value="text">Short text</option>
-                <option value="select">Dropdown</option>
-              </UiSelect>
+              <div>
+                <label class="label">Question / label</label>
+                <input v-model.trim="field.label" type="text" class="input !py-2.5" placeholder="e.g. Meal preference" />
+              </div>
+              <div>
+                <label class="label">Field type</label>
+                <UiSelect v-model="field.type" class="input !py-2.5">
+                  <option value="text">Short text</option>
+                  <option value="textarea">Long text</option>
+                  <option value="select">Dropdown</option>
+                  <option value="radio">Radio choices</option>
+                  <option value="checkbox">Checkbox / consent</option>
+                  <option value="number">Number</option>
+                  <option value="email">Email</option>
+                  <option value="tel">Phone number</option>
+                  <option value="date">Date</option>
+                </UiSelect>
+              </div>
             </div>
-            <input v-if="field.type === 'select'" v-model="field.optionsText" type="text" class="input !py-2.5" placeholder="Options, comma separated" />
+            <div v-if="['select', 'radio'].includes(field.type)">
+              <label class="label">Options (comma separated)</label>
+              <input v-model="field.optionsText" type="text" class="input !py-2.5" placeholder="Option one, Option two, Option three" />
+            </div>
+            <div class="grid sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="label">Placeholder</label>
+                <input v-model.trim="field.placeholder" type="text" class="input !py-2.5" placeholder="Optional helper text inside the field" />
+              </div>
+              <div>
+                <label class="label">Help text</label>
+                <input v-model.trim="field.helpText" type="text" class="input !py-2.5" placeholder="Shown below the field" />
+              </div>
+            </div>
             <label class="flex items-center gap-2 text-[12px] text-muted">
               <input v-model="field.required" type="checkbox" class="w-3.5 h-3.5 rounded border-line text-forest focus:ring-forest" /> Required
             </label>
@@ -273,7 +307,7 @@
 </template>
 
 <script setup lang="ts">
-import { Check, ImagePlus, Plus, Trash2, X } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, Check, ImagePlus, Plus, Trash2, X } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
 definePageMeta({ layout: 'admin' });
@@ -309,7 +343,15 @@ const form = reactive({
     requireDepartment: false,
     departmentLabel: 'Department / Association',
     departmentOptionsText: '',
-    customFields: [] as Array<{ name: string; label: string; type: 'text' | 'select'; required: boolean; optionsText: string }>,
+    customFields: [] as Array<{
+      name: string;
+      label: string;
+      type: 'text' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'number' | 'email' | 'tel' | 'date';
+      required: boolean;
+      optionsText: string;
+      placeholder: string;
+      helpText: string;
+    }>,
   },
 });
 
@@ -343,6 +385,26 @@ const checklist = computed(() => [
   { label: 'At least one ticket tier', ok: form.tiers.length > 0 && form.tiers.every((tier) => tier.name && tier.capacity > 0) },
   { label: 'Cover image (recommended)', ok: files.value.length > 0 },
 ]);
+
+function addCustomField() {
+  form.formSettings.customFields.push({
+    name: '',
+    label: '',
+    type: 'text',
+    required: false,
+    optionsText: '',
+    placeholder: '',
+    helpText: '',
+  });
+}
+
+function moveCustomField(index: number, direction: number) {
+  const target = index + direction;
+  const fields = form.formSettings.customFields;
+  if (target < 0 || target >= fields.length) return;
+  const [field] = fields.splice(index, 1);
+  fields.splice(target, 0, field);
+}
 
 function slugify(value: string) {
   return value
@@ -444,6 +506,8 @@ async function submit() {
             type: field.type,
             required: field.required,
             options: field.optionsText.split(',').map((option) => option.trim()).filter(Boolean),
+            placeholder: field.placeholder || '',
+            helpText: field.helpText || '',
           })),
       }),
     );
