@@ -4,12 +4,12 @@
       <div class="flex flex-col sm:flex-row sm:items-end gap-3">
         <div class="flex-1 min-w-0">
           <label class="label" for="event">Event</label>
-          <select id="event" v-model="eventId" class="input !py-2.5">
+          <UiSelect id="event" v-model="eventId" class="input !py-2.5">
             <option value="">Select an event…</option>
             <option v-for="event in events" :key="event._id" :value="event._id">
               {{ event.title }} — {{ formatDate(event.startDate, { day: 'numeric', month: 'short' }) }}
             </option>
-          </select>
+          </UiSelect>
         </div>
         <NuxtLink v-if="eventId" :to="`/admin/scanner?eventId=${eventId}`" class="btn-secondary btn-sm shrink-0">
           <ScanLine class="w-3.5 h-3.5" /> Open scanner

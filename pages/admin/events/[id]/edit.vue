@@ -24,7 +24,7 @@
           </span>
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <UiBadge :value="event.status" dot />
+              <UiBadge :model-value="event.status" dot />
               <span class="mono text-[10px] text-muted">{{ event._id.slice(-6) }}</span>
             </div>
             <h2 class="font-display text-xl font-semibold text-ink truncate mt-1">{{ event.title }}</h2>
@@ -156,10 +156,10 @@
                 </div>
                 <div>
                   <label class="label">On sale</label>
-                  <select v-model="tier.isActive" class="input !py-2.5" @change="updateTier(tier)">
+                  <UiSelect v-model="tier.isActive" class="input !py-2.5" @change="updateTier(tier)">
                     <option :value="true">Active</option>
                     <option :value="false">Paused</option>
-                  </select>
+                  </UiSelect>
                 </div>
               </div>
 
@@ -233,10 +233,10 @@
               </div>
               <div class="grid sm:grid-cols-2 gap-2.5">
                 <input v-model.trim="field.label" type="text" class="input !py-2.5" placeholder="Label (e.g. Meal preference)" />
-                <select v-model="field.type" class="input !py-2.5">
+                <UiSelect v-model="field.type" class="input !py-2.5">
                   <option value="text">Short text</option>
                   <option value="select">Dropdown</option>
-                </select>
+                </UiSelect>
               </div>
               <input v-if="field.type === 'select'" v-model="field.optionsText" type="text" class="input !py-2.5" placeholder="Options, comma separated" />
               <label class="flex items-center gap-2 text-[12px] text-muted">
@@ -270,12 +270,12 @@
         <aside class="space-y-4">
           <section class="surface p-4 sm:p-5 space-y-3">
             <h3 class="font-display text-lg font-semibold text-ink">Status</h3>
-            <select :value="event.status" class="input !py-2.5" @change="changeStatus(($event.target as HTMLSelectElement).value)">
+            <UiSelect :model-value="event.status" class="input !py-2.5" @change="changeStatus">
               <option value="PUBLISHED">Published — on sale</option>
               <option value="DRAFT">Draft — hidden</option>
               <option value="CANCELLED">Cancelled — stop sales</option>
               <option value="COMPLETED">Completed — past event</option>
-            </select>
+            </UiSelect>
             <p class="text-[11px] text-muted">Drafts are hidden from the storefront. Cancelling stops new sales but keeps existing tickets.</p>
 
             <div class="divider" />

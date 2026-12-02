@@ -5,12 +5,12 @@
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div class="flex-1 min-w-0">
           <label class="label" for="scanner-event">Scanning for</label>
-          <select id="scanner-event" v-model="eventId" class="input !py-2.5" @change="onEventChange">
+          <UiSelect id="scanner-event" v-model="eventId" class="input !py-2.5" @change="onEventChange">
             <option value="">Select the event at this gate…</option>
             <option v-for="event in events" :key="event._id" :value="event._id">
               {{ event.title }} — {{ formatDate(event.startDate, { day: 'numeric', month: 'short' }) }}
             </option>
-          </select>
+          </UiSelect>
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <span class="chip" :class="online ? 'chip-soft' : 'chip-coral'">

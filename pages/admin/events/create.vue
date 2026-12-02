@@ -200,10 +200,10 @@
             </div>
             <div class="grid sm:grid-cols-2 gap-2.5">
               <input v-model.trim="field.label" type="text" class="input !py-2.5" placeholder="Label (e.g. Meal preference)" />
-              <select v-model="field.type" class="input !py-2.5">
+              <UiSelect v-model="field.type" class="input !py-2.5">
                 <option value="text">Short text</option>
                 <option value="select">Dropdown</option>
-              </select>
+              </UiSelect>
             </div>
             <input v-if="field.type === 'select'" v-model="field.optionsText" type="text" class="input !py-2.5" placeholder="Options, comma separated" />
             <label class="flex items-center gap-2 text-[12px] text-muted">

@@ -10,20 +10,20 @@
 
       <div>
         <label class="label">Event</label>
-        <select v-model="form.eventId" class="input" @change="onEventChange">
+        <UiSelect v-model="form.eventId" class="input" @change="onEventChange">
           <option value="">Select event…</option>
           <option v-for="event in events" :key="event._id" :value="event._id">{{ event.title }}</option>
-        </select>
+        </UiSelect>
       </div>
 
       <div v-if="form.eventId">
         <label class="label">Tier</label>
-        <select v-model="form.tierId" class="input">
+        <UiSelect v-model="form.tierId" class="input">
           <option value="">Select tier…</option>
           <option v-for="tier in tiers" :key="tier._id" :value="tier._id" :disabled="tier.remaining <= 0">
             {{ tier.name }} — {{ formatMoney(tier.price) }} ({{ tier.remaining }} left)
           </option>
-        </select>
+        </UiSelect>
       </div>
 
       <div class="grid sm:grid-cols-2 gap-3">

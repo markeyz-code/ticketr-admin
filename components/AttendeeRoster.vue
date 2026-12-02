@@ -44,17 +44,17 @@
         <Search class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
         <input v-model="search" type="search" placeholder="Search name, email or ticket code" class="input !pl-10 !py-2.5" />
       </div>
-      <select v-model="status" class="input sm:w-40 !py-2.5">
+      <UiSelect v-model="status" class="input sm:w-40 !py-2.5">
         <option value="ALL">All statuses</option>
         <option value="ISSUED">Not checked in</option>
         <option value="CHECKED_IN">Checked in</option>
         <option value="CANCELLED">Cancelled</option>
-      </select>
-      <select v-if="(stats.availableDepartments || []).length > 1" v-model="department" class="input sm:w-40 !py-2.5">
+      </UiSelect>
+      <UiSelect v-if="(stats.availableDepartments || []).length > 1" v-model="department" class="input sm:w-40 !py-2.5">
         <option v-for="dept in stats.availableDepartments" :key="dept" :value="dept">
           {{ dept === 'ALL' ? 'All departments' : dept }}
         </option>
-      </select>
+      </UiSelect>
     </section>
 
     <div v-if="error" class="surface p-4 border-coral/30 bg-coral/5 flex items-start gap-3">
@@ -152,12 +152,12 @@
         </div>
         <div>
           <label class="label">New tier</label>
-          <select v-model="newTierId" class="input">
+          <UiSelect v-model="newTierId" class="input">
             <option value="">Select a tier…</option>
             <option v-for="tier in availableTiers" :key="tier._id" :value="tier._id" :disabled="tier.remaining <= 0 || tier._id === tierTarget.tierId?._id">
               {{ tier.name }} — {{ formatMoney(tier.price) }} ({{ tier.remaining }} left)
             </option>
-          </select>
+          </UiSelect>
         </div>
         <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900 leading-relaxed">
           The ticket’s QR is rotated and re-emailed. Any price difference is recorded on the order but is not charged automatically — collect it separately.

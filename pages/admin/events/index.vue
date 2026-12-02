@@ -13,13 +13,13 @@
             class="input !pl-10 !py-2.5"
           />
         </div>
-        <select v-model="statusFilter" class="input sm:w-44 !py-2.5" aria-label="Filter by status">
+        <UiSelect v-model="statusFilter" class="input sm:w-44 !py-2.5" aria-label="Filter by status">
           <option value="ALL">All statuses</option>
           <option value="PUBLISHED">Published</option>
           <option value="DRAFT">Draft</option>
           <option value="COMPLETED">Completed</option>
           <option value="CANCELLED">Cancelled</option>
-        </select>
+        </UiSelect>
       </div>
       <NuxtLink to="/admin/events/create" class="btn-primary shrink-0">
         <Plus class="w-4 h-4" /> Create event

@@ -115,10 +115,10 @@
 
           <div>
             <label class="label">Bank</label>
-            <select v-model="payout.bankCode" class="input" @change="syncBankName">
+            <UiSelect v-model="payout.bankCode" class="input" @change="syncBankName">
               <option value="">Select a bank…</option>
               <option v-for="bank in banks" :key="bank.code" :value="bank.code">{{ bank.name }}</option>
-            </select>
+            </UiSelect>
           </div>
           <div class="grid sm:grid-cols-2 gap-3">
             <div>
@@ -185,10 +185,10 @@
           <div class="grid sm:grid-cols-3 gap-2.5">
             <input v-model.trim="invite.name" type="text" class="input !py-2.5" placeholder="Full name" />
             <input v-model.trim="invite.email" type="email" class="input !py-2.5" placeholder="Email" />
-            <select v-model="invite.role" class="input !py-2.5">
+            <UiSelect v-model="invite.role" class="input !py-2.5">
               <option value="ORGANIZER">Organizer</option>
               <option value="STAFF">Gate staff</option>
-            </select>
+            </UiSelect>
           </div>
           <p v-if="inviteError" class="field-error">{{ inviteError }}</p>
           <button class="btn-primary btn-sm" type="button" :disabled="inviting" @click="sendInvite">

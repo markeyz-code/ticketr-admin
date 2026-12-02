@@ -97,18 +97,18 @@
         <div class="grid sm:grid-cols-2 gap-3">
           <div>
             <label class="label">Audience</label>
-            <select v-model="compose.audience" class="input">
+            <UiSelect v-model="compose.audience" class="input">
               <option value="event">Attendees of one event</option>
               <option value="all">Everyone who has a ticket</option>
               <option value="custom">Specific emails</option>
-            </select>
+            </UiSelect>
           </div>
           <div v-if="compose.audience === 'event'">
             <label class="label">Event</label>
-            <select v-model="compose.eventId" class="input">
+            <UiSelect v-model="compose.eventId" class="input">
               <option value="">Select event…</option>
               <option v-for="event in events" :key="event._id" :value="event._id">{{ event.title }}</option>
-            </select>
+            </UiSelect>
           </div>
         </div>
 
