@@ -399,6 +399,36 @@
 
         <!-- Sidebar -->
         <aside class="space-y-4">
+          <section v-if="performance" class="surface p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-display text-lg font-semibold text-ink">Page performance</h3>
+              <Eye class="w-4 h-4 text-muted" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="rounded-lg bg-paper border border-line p-2.5">
+                <p class="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Page views</p>
+                <p class="font-display text-xl font-semibold text-ink mt-0.5">{{ performance.views || 0 }}</p>
+              </div>
+              <div class="rounded-lg bg-paper border border-line p-2.5">
+                <p class="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Unique visitors</p>
+                <p class="font-display text-xl font-semibold text-ink mt-0.5">{{ performance.uniqueVisitors || 0 }}</p>
+              </div>
+              <div class="rounded-lg bg-paper border border-line p-2.5">
+                <p class="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Paid orders</p>
+                <p class="font-display text-xl font-semibold text-ink mt-0.5">{{ performance.paidOrders || 0 }}</p>
+              </div>
+              <div class="rounded-lg bg-paper border border-line p-2.5">
+                <p class="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Conversion</p>
+                <p class="font-display text-xl font-semibold text-ink mt-0.5">{{ performance.conversionRate || 0 }}%</p>
+              </div>
+            </div>
+            <p class="text-[10.5px] text-muted">
+              {{ performance.views7d || 0 }} views in 7 days · {{ performance.views30d || 0 }} in 30 days
+              <span v-if="performance.lastVisitAt"> · last {{ new Date(performance.lastVisitAt).toLocaleDateString() }}</span>
+            </p>
+            <p class="text-[10px] text-muted">Public event-page views, bots excluded.</p>
+          </section>
+
           <section class="surface p-4 sm:p-5 space-y-3">
             <h3 class="font-display text-lg font-semibold text-ink">Status</h3>
             <UiSelect :model-value="event.status" class="input !py-2.5" @change="changeStatus">
@@ -476,7 +506,7 @@
 </template>
 
 <script setup lang="ts">
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, ImagePlus, Plus, ScanLine, Star, Ticket, Trash2, Users } from 'lucide-vue-next';
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, Eye, ImagePlus, Plus, ScanLine, Star, Ticket, Trash2, Users } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
 definePageMeta({ layout: 'admin' });
@@ -488,6 +518,7 @@ const eventId = computed(() => String(route.params.id || ''));
 const event = ref<any>(null);
 const loading = ref(true);
 const loadError = ref('');
+const performance = ref<any>(null);
 const saving = ref(false);
 const saveError = ref('');
 const savedFlash = ref(false);
@@ -585,6 +616,11 @@ async function load() {
     }));
     event.value = data;
     hydrateForm(data);
+    try {
+      performance.value = await apiRequest<any>(`/analytics/tenant/event/${eventId.value}`);
+    } catch {
+      performance.value = null;
+    }
   } catch (err) {
     loadError.value = errorMessage(err);
   } finally {
