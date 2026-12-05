@@ -144,7 +144,7 @@
           <div class="px-5 py-5 flex items-start gap-4" :class="resultTone.bg">
             <span class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0" :class="resultTone.iconWrap">
               <CheckCircle2 v-if="result.valid" class="w-6 h-6" />
-              <AlertTriangle v-else-if="result.alreadyCheckedIn" class="w-6 h-6" />
+              <AlertTriangle v-else-if="result.alreadyCheckedIn || result.identityRequired" class="w-6 h-6" />
               <XCircle v-else class="w-6 h-6" />
             </span>
             <div class="min-w-0">
@@ -174,7 +174,16 @@
           </div>
 
           <div class="px-5 pb-5 flex gap-2">
-            <button class="btn-primary btn-sm flex-1" type="button" @click="resetResult">Scan next</button>
+            <button
+              v-if="result.identityRequired"
+              class="btn-accent btn-sm flex-1"
+              type="button"
+              :disabled="verifying"
+              @click="confirmIdentity"
+            >
+              {{ verifying ? 'Checking…' : 'ID verified — admit' }}
+            </button>
+            <button v-else class="btn-primary btn-sm flex-1" type="button" @click="resetResult">Scan next</button>
             <button v-if="result.alreadyCheckedIn" class="btn-ghost btn-sm" type="button" @click="showHistory = true">
               History
             </button>
@@ -241,6 +250,7 @@ const queue = ref<any[]>([]);
 const syncing = ref(false);
 const lastScan = ref<{ code: string; at: number } | null>(null);
 const showHistory = ref(false);
+const pendingIdentity = ref<{ code: string } | null>(null);
 
 const currentEvent = computed(() => events.value.find((event) => event._id === eventId.value));
 
@@ -253,6 +263,15 @@ const resultTone = computed(() => {
       iconWrap: 'bg-forest text-lime',
       kicker: 'text-forest',
       label: result.value.reentry ? 'Admit — re-entry' : 'Admit — valid ticket',
+    };
+  }
+  if (result.value.identityRequired) {
+    return {
+      border: 'border-amber-300',
+      bg: 'bg-amber-50',
+      iconWrap: 'bg-amber-400 text-ink',
+      kicker: 'text-amber-700',
+      label: 'Verify ID before admitting',
     };
   }
   if (result.value.reentryTooSoon) {
@@ -355,7 +374,7 @@ async function verifyManual() {
   manualCode.value = '';
 }
 
-async function verify(code: string) {
+async function verify(code: string, identityConfirmed = false) {
   if (!eventId.value) {
     toast.error('Select the event before scanning.');
     return;
@@ -365,9 +384,20 @@ async function verify(code: string) {
   try {
     const data = await apiRequest<any>('/tickets/verify-scan', {
       method: 'POST',
-      body: { qrCodeHash: code, eventId: eventId.value, commit: commit.value },
+      body: {
+        qrCodeHash: code,
+        eventId: eventId.value,
+        commit: commit.value,
+        identityConfirmed,
+      },
     });
     result.value = data;
+    if (data.identityRequired) {
+      pendingIdentity.value = { code };
+      beep(false);
+      return;
+    }
+    pendingIdentity.value = null;
     recordSession(data, code);
     beep(!!data.valid);
   } catch (err: any) {
@@ -376,7 +406,7 @@ async function verify(code: string) {
       persistQueue();
       result.value = {
         valid: false,
-        message: 'Network unavailable. Scan saved locally — it will sync automatically.',
+        message: 'Network unavailable. Rotating codes cannot be verified offline — do not admit until reconnected.',
         attendeeName: 'Offline scan queued',
       };
       return;
@@ -392,6 +422,11 @@ async function verify(code: string) {
   } finally {
     verifying.value = false;
   }
+}
+
+async function confirmIdentity() {
+  if (!pendingIdentity.value) return;
+  await verify(pendingIdentity.value.code, true);
 }
 
 function recordSession(data: any, code: string) {
@@ -413,6 +448,7 @@ function recordSession(data: any, code: string) {
 
 function resetResult() {
   result.value = null;
+  pendingIdentity.value = null;
   lastScan.value = null;
 }
 

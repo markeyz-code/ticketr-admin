@@ -466,6 +466,22 @@
 
             <div class="divider" />
 
+            <h3 class="font-display text-lg font-semibold text-ink">Gate identity check</h3>
+            <label class="flex items-start gap-2.5 text-[12.5px] text-ink cursor-pointer">
+              <input v-model="form.requireIdAtGate" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-line text-forest focus:ring-forest" />
+              <span>
+                Require photo ID before admitting
+                <span class="block text-[11px] text-muted">The scanner pauses and shows the attendee name for staff to match against a physical ID. Confirm only when it matches.</span>
+              </span>
+            </label>
+            <div v-if="form.requireIdAtGate">
+              <label class="label">ID document label</label>
+              <input v-model.trim="form.identityLabel" type="text" maxlength="80" placeholder="Government-issued photo ID, staff ID, driver's licence…" class="input !py-2.5" />
+            </div>
+            <p class="text-[10.5px] text-muted leading-relaxed">Gate QR codes rotate every 60 seconds and screenshots are refused. The ID check closes the remaining live-sharing gap; it is optional for low-risk events.</p>
+
+            <div class="divider" />
+
             <h3 class="font-display text-lg font-semibold text-ink">Resale & policies</h3>
             <label class="flex items-start gap-2.5 text-[12.5px] text-ink cursor-pointer">
               <input v-model="form.resaleEnabled" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-line text-forest focus:ring-forest" />
@@ -547,6 +563,8 @@ const form = reactive({
   reentryEnabled: false,
   reentryCooldownMinutes: 10,
   reentryMax: 1,
+  requireIdAtGate: false,
+  identityLabel: 'Government-issued photo ID',
   formSettings: {
     requireDepartment: true,
     departmentLabel: 'Department / Association',
@@ -588,6 +606,8 @@ function hydrateForm(source: any) {
   form.reentryEnabled = source.reentryEnabled === true;
   form.reentryCooldownMinutes = Number(source.reentryCooldownMinutes) || 10;
   form.reentryMax = Number(source.reentryMax) || 1;
+  form.requireIdAtGate = source.requireIdAtGate === true;
+  form.identityLabel = source.identityLabel || 'Government-issued photo ID';
   const settings = source.formSettings || {};
   form.formSettings.requireDepartment = settings.requireDepartment !== false;
   form.formSettings.departmentLabel = settings.departmentLabel || 'Department / Association';
@@ -679,6 +699,8 @@ async function saveDetails() {
         reentryEnabled: form.reentryEnabled,
         reentryCooldownMinutes: form.reentryCooldownMinutes,
         reentryMax: form.reentryMax,
+        requireIdAtGate: form.requireIdAtGate,
+        identityLabel: form.identityLabel,
         formSettings: {
           requireDepartment: form.formSettings.requireDepartment,
           departmentLabel: form.formSettings.departmentLabel,
