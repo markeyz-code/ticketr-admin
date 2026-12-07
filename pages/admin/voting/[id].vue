@@ -14,7 +14,9 @@
           <span class="w-12 h-12 rounded-xl bg-ink text-lime flex items-center justify-center shrink-0"><Vote class="w-5 h-5" /></span>
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <UiBadge :model-value="campaign.status" dot />
+              <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.1em]" :class="statusClass(campaign.status)">
+                <span class="w-1.5 h-1.5 rounded-full bg-current" />{{ statusLabel(campaign.status) }}
+              </span>
               <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">{{ campaign.mode }} voting</span>
             </div>
             <h2 class="font-display text-xl font-semibold text-ink truncate mt-1">{{ campaign.title }}</h2>
@@ -221,6 +223,19 @@ const contestantOpen = ref(false);
 const editingContestant = ref<any>(null);
 const activeCategoryId = ref('');
 const contestantForm = reactive({ name: '', imageUrl: '', bio: '' });
+
+function statusLabel(status: string) {
+  return ({ DRAFT: 'Draft', LIVE: 'Live', CLOSED: 'Closed', FINALISED: 'Finalised' } as Record<string, string>)[status] || status;
+}
+function statusClass(status: string) {
+  return status === 'LIVE'
+    ? 'bg-forest/10 text-forest'
+    : status === 'FINALISED'
+      ? 'bg-ink text-paper'
+      : status === 'CLOSED'
+        ? 'bg-amber-100 text-amber-700'
+        : 'bg-paper text-muted border border-line';
+}
 
 function toLocalInput(value?: string) {
   if (!value) return '';
