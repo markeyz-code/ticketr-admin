@@ -197,6 +197,7 @@ import {
   ShieldCheck,
   Ticket,
   Users,
+  Vote,
   X,
 } from 'lucide-vue-next';
 
@@ -230,6 +231,7 @@ const titles: Record<string, { title: string; section: string }> = {
   '/admin/attendees': { title: 'Attendees', section: 'Operate' },
   '/admin/scanner': { title: 'Gate scanner', section: 'Operate' },
   '/admin/internal-tickets': { title: 'Complimentary tickets', section: 'Operate' },
+  '/admin/voting': { title: 'Voting', section: 'Grow' },
   '/admin/communications': { title: 'Communications', section: 'Grow' },
   '/admin/settings': { title: 'Settings', section: 'Account' },
   '/admin/audit-logs': { title: 'Audit trail', section: 'Account' },
@@ -238,6 +240,7 @@ const titles: Record<string, { title: string; section: string }> = {
 const pageTitle = computed(() => {
   if (route.path.includes('/events/') && route.path.endsWith('/edit')) return 'Edit event';
   if (route.path.includes('/events/') && route.path.endsWith('/attendees')) return 'Attendees';
+  if (route.path.startsWith('/admin/voting/')) return 'Voting campaign';
   return titles[route.path]?.title || 'Console';
 });
 const sectionLabel = computed(() => {
@@ -274,7 +277,10 @@ const navGroups = computed(() => [
   },
   {
     label: 'Grow',
-    items: [{ to: '/admin/communications', label: 'Communications', icon: Megaphone }],
+    items: [
+      { to: '/admin/voting', label: 'Voting', icon: Vote },
+      { to: '/admin/communications', label: 'Communications', icon: Megaphone },
+    ],
   },
   {
     label: 'Account',
@@ -290,6 +296,7 @@ const pendingBadge = useState<number>('pending-approvals', () => 0);
 function isActive(item: { to: string }) {
   if (item.to === '/admin/events') return route.path.startsWith('/admin/events');
   if (item.to === '/admin/settings') return route.path.startsWith('/admin/settings');
+  if (item.to === '/admin/voting') return route.path.startsWith('/admin/voting');
   return route.path === item.to;
 }
 
