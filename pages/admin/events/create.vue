@@ -148,7 +148,7 @@
               </div>
               <div v-if="tierFormat(tier) === 'group'">
                 <label class="label">Passes per purchase</label>
-                <input v-model.number="tier.passesPerUnit" type="number" min="2" max="50" class="input !py-2.5" />
+                <input v-model.number="tier.passesPerUnit" type="number" min="2" max="50" class="input !py-2.5" @input="tier.passesManuallyEdited = true" />
               </div>
               <div>
                 <label class="label">Price (₦)</label>
@@ -475,6 +475,7 @@ function tierFormat(tier: any): '1' | '2' | 'group' {
 }
 
 function onTierFormatChange(tier: any, next: string) {
+  tier.passesManuallyEdited = true;
   tier.formatMode = next;
   if (next === '1') {
     tier.passesPerUnit = 1;
@@ -491,7 +492,7 @@ function onTierFormatChange(tier: any, next: string) {
 }
 
 function inferTierPasses(tier: any) {
-  if (tier.formatMode && tier.formatMode !== '1') return;
+  if (tier.passesManuallyEdited) return;
   const match = String(tier.name || '').match(/(?:table|group|pack|bundle|squad)\s+(?:of|for)?\s*(\d+)/i);
   if (match) {
     const n = Math.min(50, Math.max(2, parseInt(match[1], 10)));

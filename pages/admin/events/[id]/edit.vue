@@ -135,7 +135,7 @@
               <div class="grid sm:grid-cols-3 gap-2.5">
                 <div class="sm:col-span-2">
                   <label class="label">Name</label>
-                  <input v-model.trim="tier.name" type="text" class="input !py-2.5" @change="updateTier(tier)" />
+                  <input v-model.trim="tier.name" type="text" class="input !py-2.5" @change="onTierNameChange(tier)" />
                 </div>
                 <div>
                   <label class="label">Price</label>
@@ -170,7 +170,7 @@
                     max="50"
                     class="input !py-2.5"
                     :disabled="(tier.soldCount || 0) > 0 || (tier.reservedCount || 0) > 0"
-                    @change="updateTier(tier)"
+                    @change="onPassesChange(tier)"
                   />
                 </div>
                 <div>
@@ -793,6 +793,7 @@ function tierFormat(tier: any): '1' | '2' | 'group' {
 }
 
 function onTierFormatChange(tier: any, next: string) {
+  tier.passesManuallyEdited = true;
   tier.formatMode = next;
   if (next === '1') {
     tier.passesPerUnit = 1;
@@ -804,6 +805,29 @@ function onTierFormatChange(tier: any, next: string) {
     tier.isCoupleTicket = false;
     if (!tier.passesPerUnit || tier.passesPerUnit < 2) {
       tier.passesPerUnit = 5;
+    }
+  }
+  updateTier(tier);
+}
+
+function onPassesChange(tier: any) {
+  tier.passesManuallyEdited = true;
+  updateTier(tier);
+}
+
+function onTierNameChange(tier: any) {
+  const locked = (tier.soldCount || 0) > 0 || (tier.reservedCount || 0) > 0;
+  if (!locked && !tier.passesManuallyEdited) {
+    const match = String(tier.name || '').match(/(?:table|group|pack|bundle|squad)\s+(?:of|for)?\s*(\d+)/i);
+    if (match) {
+      const n = Math.min(50, Math.max(2, parseInt(match[1], 10)));
+      tier.formatMode = 'group';
+      tier.passesPerUnit = n;
+      tier.isCoupleTicket = false;
+    } else if (/couple/i.test(tier.name || '')) {
+      tier.formatMode = '2';
+      tier.passesPerUnit = 2;
+      tier.isCoupleTicket = true;
     }
   }
   updateTier(tier);
