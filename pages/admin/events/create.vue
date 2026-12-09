@@ -132,15 +132,45 @@
             <div class="grid sm:grid-cols-2 gap-3">
               <div class="sm:col-span-2">
                 <label class="label">Name</label>
-                <input v-model.trim="tier.name" type="text" class="input !py-2.5" placeholder="e.g. VIP, Regular, Table for 10" />
+                <input v-model.trim="tier.name" type="text" class="input !py-2.5" placeholder="e.g. VIP, Regular, Group of 5, Table for 10" @input="inferTierPasses(tier)" />
+              </div>
+              <div>
+                <label class="label">Ticket format</label>
+                <UiSelect
+                  :model-value="tierFormat(tier)"
+                  class="input !py-2.5"
+                  @update:model-value="onTierFormatChange(tier, $event)"
+                >
+                  <option value="1">Single (1 pass)</option>
+                  <option value="2">Couple (2 passes)</option>
+                  <option value="group">Group / Table (custom)</option>
+                </UiSelect>
+              </div>
+              <div v-if="tierFormat(tier) === 'group'">
+                <label class="label">Passes per purchase</label>
+                <input v-model.number="tier.passesPerUnit" type="number" min="2" max="50" class="input !py-2.5" />
               </div>
               <div>
                 <label class="label">Price (₦)</label>
                 <input v-model.number="tier.price" type="number" min="0" step="50" class="input !py-2.5" />
               </div>
               <div>
-                <label class="label">Capacity</label>
-                <input v-model.number="tier.capacity" type="number" min="1" class="input !py-2.5" />
+                <label class="label">{{ (tier.passesPerUnit || 1) > 1 ? 'Total pass capacity' : 'Capacity' }}</label>
+                <input v-model.number="tier.capacity" type="number" :min="Math.max(1, tier.passesPerUnit || 1)" class="input !py-2.5" />
+                <p v-if="(tier.passesPerUnit || 1) > 1" class="text-[10.5px] text-muted mt-1">
+                  {{ Math.floor((tier.capacity || 0) / (tier.passesPerUnit || 1)) }} package(s) × {{ tier.passesPerUnit }} passes
+                  <span v-if="tier.price > 0"> · {{ formatMoney(Math.round(tier.price / (tier.passesPerUnit || 1))) }}/person</span>
+                </p>
+              </div>
+              <div v-if="(tier.passesPerUnit || 1) > 1">
+                <label class="label">Or set by # of packages</label>
+                <input
+                  :value="Math.floor((tier.capacity || 0) / (tier.passesPerUnit || 1))"
+                  type="number"
+                  min="1"
+                  class="input !py-2.5"
+                  @input="setPackagesCapacity(tier, $event)"
+                />
               </div>
               <div>
                 <label class="label">Max per order</label>
@@ -151,11 +181,6 @@
                 <input v-model.trim="tier.description" type="text" class="input !py-2.5" placeholder="Optional" />
               </div>
             </div>
-
-            <label class="flex items-center gap-2 text-[12px] font-medium text-muted cursor-pointer">
-              <input v-model="tier.isCoupleTicket" type="checkbox" class="w-3.5 h-3.5 rounded border-line text-forest focus:ring-forest" />
-              Couple ticket (issues 2 passes per unit)
-            </label>
           </div>
 
           <p v-if="fieldErrors.tiers" class="field-error">{{ fieldErrors.tiers }}</p>
@@ -357,6 +382,8 @@ const form = reactive({
       capacity: 100,
       maxPerPurchase: 5,
       isCoupleTicket: false,
+      passesPerUnit: 1,
+      formatMode: '1' as '1' | '2' | 'group',
     },
   ],
   formSettings: {
@@ -440,6 +467,49 @@ function onTitleInput() {
   if (!slugEdited.value) form.slug = slugify(form.title);
 }
 
+function tierFormat(tier: any): '1' | '2' | 'group' {
+  if (tier.formatMode) return tier.formatMode;
+  const passes = Number(tier.passesPerUnit || (tier.isCoupleTicket ? 2 : 1));
+  if (passes === 2 && !/group|table|pack/i.test(tier.name || '')) return '2';
+  return passes > 1 ? 'group' : '1';
+}
+
+function onTierFormatChange(tier: any, next: string) {
+  tier.formatMode = next;
+  if (next === '1') {
+    tier.passesPerUnit = 1;
+    tier.isCoupleTicket = false;
+  } else if (next === '2') {
+    tier.passesPerUnit = 2;
+    tier.isCoupleTicket = true;
+  } else {
+    tier.isCoupleTicket = false;
+    if (!tier.passesPerUnit || tier.passesPerUnit < 2) {
+      tier.passesPerUnit = 5;
+    }
+  }
+}
+
+function inferTierPasses(tier: any) {
+  if (tier.formatMode && tier.formatMode !== '1') return;
+  const match = String(tier.name || '').match(/(?:table|group|pack|bundle|squad)\s+(?:of|for)?\s*(\d+)/i);
+  if (match) {
+    const n = Math.min(50, Math.max(2, parseInt(match[1], 10)));
+    tier.formatMode = 'group';
+    tier.passesPerUnit = n;
+    tier.isCoupleTicket = false;
+  } else if (/couple/i.test(tier.name || '')) {
+    tier.formatMode = '2';
+    tier.passesPerUnit = 2;
+    tier.isCoupleTicket = true;
+  }
+}
+
+function setPackagesCapacity(tier: any, event: Event) {
+  const packages = Math.max(1, Math.floor(Number((event.target as HTMLInputElement).value) || 1));
+  tier.capacity = packages * Math.max(1, Number(tier.passesPerUnit || 1));
+}
+
 function addTier() {
   form.tiers.push({
     name: '',
@@ -448,6 +518,8 @@ function addTier() {
     capacity: 50,
     maxPerPurchase: 5,
     isCoupleTicket: false,
+    passesPerUnit: 1,
+    formatMode: '1',
   });
 }
 
@@ -498,14 +570,18 @@ async function submit() {
     payload.append(
       'tiers',
       JSON.stringify(
-        form.tiers.map((tier) => ({
-          name: tier.name,
-          description: tier.description,
-          price: Number(tier.price) || 0,
-          capacity: Number(tier.capacity) || 1,
-          maxPerPurchase: Number(tier.maxPerPurchase) || 5,
-          isCoupleTicket: !!tier.isCoupleTicket,
-        })),
+        form.tiers.map((tier) => {
+          const passesPerUnit = Math.max(1, Math.min(50, Math.floor(Number(tier.passesPerUnit) || 1)));
+          return {
+            name: tier.name,
+            description: tier.description,
+            price: Number(tier.price) || 0,
+            capacity: Number(tier.capacity) || 1,
+            maxPerPurchase: Number(tier.maxPerPurchase) || 5,
+            isCoupleTicket: passesPerUnit === 2 && tier.formatMode === '2',
+            passesPerUnit,
+          };
+        }),
       ),
     );
 

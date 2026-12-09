@@ -12,15 +12,40 @@
             </option>
           </UiSelect>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-2 shrink-0 flex-wrap">
           <span class="chip" :class="online ? 'chip-soft' : 'chip-coral'">
             <span class="status-dot" :class="online ? 'bg-forest' : 'bg-coral'" />
             {{ online ? 'Online' : 'Offline' }}
           </span>
+          <button
+            v-if="eventId"
+            class="btn-secondary btn-sm"
+            type="button"
+            :disabled="downloadingManifest || !online"
+            title="Download event tickets to this device for offline gate scanning"
+            @click="downloadManifest(true)"
+          >
+            <Download class="w-3.5 h-3.5" />
+            {{ downloadingManifest ? 'Downloading…' : manifest ? 'Refresh offline list' : 'Download offline list' }}
+          </button>
           <button class="btn-secondary btn-sm" type="button" @click="loadEvents">
             <RefreshCcw class="w-3.5 h-3.5" /> Events
           </button>
         </div>
+      </div>
+
+      <div v-if="eventId && manifest" class="mt-3 rounded-xl bg-paper border border-line px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+        <p class="text-ink font-medium">
+          Offline pass list ready: <span class="font-bold">{{ manifest.tickets.length }}</span> pass{{ manifest.tickets.length === 1 ? '' : 'es' }} cached
+          <span class="text-muted">({{ formatTime(new Date(manifest.savedAt)) }})</span>
+        </p>
+        <label class="flex items-center gap-2 text-[11px] font-medium text-muted cursor-pointer">
+          <input v-model="allowOfflineStatic" type="checkbox" class="w-3.5 h-3.5 rounded border-line text-forest focus:ring-forest" />
+          Allow printed code / PDF fallback offline
+        </label>
+      </div>
+      <div v-else-if="eventId && !online" class="mt-3 rounded-xl bg-coral/5 border border-coral/30 px-3.5 py-2.5 text-[12px] text-coral font-medium">
+        Offline and no pass list cached for this event. Connect briefly and tap “Download offline list” before scanning.
       </div>
 
       <div v-if="!eventId" class="mt-3 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-[12px] text-amber-900 font-medium">
@@ -161,7 +186,12 @@
             </div>
             <div>
               <p class="text-[9px] font-bold uppercase tracking-[0.12em] text-muted">Tier</p>
-              <p class="font-semibold text-ink">{{ result.tierName || '—' }}</p>
+              <p class="font-semibold text-ink">
+                {{ result.tierName || '—' }}
+                <span v-if="result.isGroupTicket && (result.groupSize || 1) > 1" class="text-[11px] text-forest font-bold">
+                  · Pass {{ result.seatIndex }}/{{ result.groupSize }}
+                </span>
+              </p>
             </div>
             <div>
               <p class="text-[9px] font-bold uppercase tracking-[0.12em] text-muted">Event</p>
@@ -170,6 +200,9 @@
             <div>
               <p class="text-[9px] font-bold uppercase tracking-[0.12em] text-muted">Time</p>
               <p class="font-semibold text-ink">{{ result.checkedInAt ? formatTime(result.checkedInAt) : formatTime(new Date()) }}</p>
+            </div>
+            <div v-if="result.isGroupTicket && (result.siblingRemaining || 0) > 0" class="col-span-2 rounded-lg bg-paper border border-line px-3 py-2 text-[11.5px] text-muted">
+              Group order: <span class="font-semibold text-ink">{{ result.siblingRemaining }}</span> other pass{{ result.siblingRemaining === 1 ? '' : 'es' }} in this group not yet checked in.
             </div>
           </div>
 
@@ -218,6 +251,7 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  Download,
   RefreshCcw,
   ScanLine,
   SwitchCamera,
@@ -246,8 +280,11 @@ const result = ref<any>(null);
 const recent = ref<any[]>([]);
 const session = reactive({ admitted: 0, duplicates: 0, rejected: 0 });
 const online = ref(true);
-const queue = ref<any[]>([]);
+const queue = ref<QueuedOfflineScan[]>([]);
 const syncing = ref(false);
+const manifest = ref<OfflineEventManifest | null>(null);
+const downloadingManifest = ref(false);
+const allowOfflineStatic = ref(false);
 const lastScan = ref<{ code: string; at: number } | null>(null);
 const showHistory = ref(false);
 const pendingIdentity = ref<{ code: string } | null>(null);
@@ -325,14 +362,50 @@ async function loadEvents() {
   try {
     const data = await apiRequest<any>('/events/tenant?limit=100');
     events.value = data?.data || [];
+    await saveOfflineEventsList(events.value);
     if (!eventId.value && events.value.length === 1) eventId.value = events.value[0]._id;
     if (eventId.value && !events.value.some((event) => event._id === eventId.value)) eventId.value = '';
+    if (eventId.value) await loadOrRefreshManifest();
   } catch (err) {
-    toast.error(errorMessage(err, 'Could not load your events.'));
+    const cached = await loadOfflineEventsList();
+    if (cached.length) {
+      events.value = cached;
+      if (!eventId.value && events.value.length === 1) eventId.value = events.value[0]._id;
+      if (eventId.value) manifest.value = await loadOfflineManifest(eventId.value);
+    } else {
+      toast.error(errorMessage(err, 'Could not load your events.'));
+    }
   }
 }
 
-function onEventChange() {
+async function loadOrRefreshManifest() {
+  if (!eventId.value) {
+    manifest.value = null;
+    return;
+  }
+  manifest.value = await loadOfflineManifest(eventId.value);
+  if (online.value) {
+    await downloadManifest(false);
+  }
+}
+
+async function downloadManifest(showToast = true) {
+  if (!eventId.value || downloadingManifest.value) return;
+  downloadingManifest.value = true;
+  try {
+    const data = await apiRequest<any>(`/tickets/event/${eventId.value}/offline-manifest`);
+    manifest.value = await saveOfflineManifest(eventId.value, data);
+    if (showToast) {
+      toast.success(`Saved ${manifest.value.tickets.length} passes for offline scanning.`);
+    }
+  } catch (err) {
+    if (showToast) toast.error(errorMessage(err, 'Could not download offline pass list.'));
+  } finally {
+    downloadingManifest.value = false;
+  }
+}
+
+async function onEventChange() {
   result.value = null;
   recent.value = [];
   session.admitted = 0;
@@ -341,6 +414,7 @@ function onEventChange() {
   if (typeof window !== 'undefined') {
     window.history.replaceState({}, '', `/admin/scanner?eventId=${eventId.value}`);
   }
+  await loadOrRefreshManifest();
 }
 
 function toggleCamera() {
@@ -374,6 +448,238 @@ async function verifyManual() {
   manualCode.value = '';
 }
 
+async function verifyOffline(rawCode: string, identityConfirmed = false): Promise<any> {
+  const cached = manifest.value || (await loadOfflineManifest(eventId.value));
+  if (!cached) {
+    return {
+      valid: false,
+      message: 'Network unavailable and no offline pass list is cached for this event.',
+    };
+  }
+
+  let token = String(rawCode || '').trim();
+  if (token.includes('/verify/')) token = token.split('/verify/').pop() || token;
+  token = token.split('?')[0];
+
+  const ev = cached.event;
+  const now = Date.now();
+  if (ev.status === 'CANCELLED') {
+    return { valid: false, eventName: ev.title, message: 'This event has been cancelled.' };
+  }
+  if (ev.checkInStart && now < new Date(ev.checkInStart).getTime()) {
+    return {
+      valid: false,
+      eventName: ev.title,
+      message: `Check-in has not started. Opens ${new Date(ev.checkInStart).toLocaleString()}.`,
+    };
+  }
+  if (ev.checkInEnd && now > new Date(ev.checkInEnd).getTime()) {
+    return {
+      valid: false,
+      eventName: ev.title,
+      message: `Check-in has ended (${new Date(ev.checkInEnd).toLocaleString()}).`,
+    };
+  }
+
+  let ticket: OfflineTicketRecord | undefined;
+  const parsed = parseSeededQrToken(token);
+  if (parsed) {
+    if (parsed.version !== 'tq2') {
+      return {
+        valid: false,
+        message: 'Legacy tq1 rotating codes cannot be verified offline. Ask the attendee to refresh their wallet while online, or enable offline code fallback.',
+      };
+    }
+    ticket = cached.tickets.find((t) => t.id === parsed.ticketId);
+    if (!ticket) {
+      return { valid: false, message: 'Ticket not found in this event’s offline pass list.' };
+    }
+    const ok = await verifyLocalDynamicQrToken(token, ticket.id, ticket.qrSeed || '', now);
+    if (!ok) {
+      return {
+        valid: false,
+        message: 'This live QR code is expired or invalid. Ask the attendee to show the active code.',
+      };
+    }
+  } else {
+    if (!allowOfflineStatic.value) {
+      return {
+        valid: false,
+        message: 'Static codes are disabled offline. Scan the attendee’s live wallet QR or enable printed code fallback above.',
+      };
+    }
+    const lower = token.toLowerCase();
+    ticket = cached.tickets.find(
+      (t) => t.qrCodeHash === token || t.ticketNumber.toLowerCase() === lower,
+    );
+    if (!ticket) {
+      return { valid: false, message: 'Ticket code not found in offline pass list.' };
+    }
+  }
+
+  if (ticket.status === 'CANCELLED') {
+    return { valid: false, ticketNumber: ticket.ticketNumber, message: 'This ticket has been cancelled.' };
+  }
+
+  const siblingRemaining = ticket.orderNumber
+    ? cached.tickets.filter(
+        (t) => t.orderNumber === ticket!.orderNumber && t.id !== ticket!.id && t.status === 'ISSUED',
+      ).length
+    : 0;
+  const groupMeta = {
+    isGroupTicket: !!ticket.isGroupTicket || (ticket.groupSize || 1) > 1,
+    groupSize: ticket.groupSize || 1,
+    seatIndex: ticket.seatIndex || 1,
+    siblingRemaining,
+  };
+
+  if (commit.value && ev.requireIdAtGate && !identityConfirmed) {
+    return {
+      valid: false,
+      alreadyCheckedIn: false,
+      identityRequired: true,
+      identityLabel: ev.identityLabel || 'Government-issued photo ID',
+      ticketNumber: ticket.ticketNumber,
+      attendeeName:
+        ticket.attendeeName ||
+        (groupMeta.isGroupTicket ? `Unassigned pass (${groupMeta.seatIndex} of ${groupMeta.groupSize})` : undefined),
+      tierName: ticket.tierName,
+      eventName: ev.title,
+      ...groupMeta,
+      message: `Verify the attendee’s ${ev.identityLabel || 'photo ID'} before admitting.`,
+    };
+  }
+
+  if (ticket.status === 'CHECKED_IN') {
+    const reentryMax = Math.max(1, Number(ev.reentryMax || 1));
+    const cooldownMs = Math.max(1, Number(ev.reentryCooldownMinutes || 10)) * 60_000;
+    const lastAt = ticket.lastEntryAt || ticket.checkedInAt;
+    if (!ev.reentryEnabled) {
+      return {
+        valid: false,
+        alreadyCheckedIn: true,
+        checkedInAt: ticket.checkedInAt,
+        ticketNumber: ticket.ticketNumber,
+        attendeeName: ticket.attendeeName,
+        tierName: ticket.tierName,
+        eventName: ev.title,
+        ...groupMeta,
+        message: `Already scanned${ticket.checkedInAt ? ` at ${formatTime(ticket.checkedInAt)}` : ''}. Do not admit again.`,
+      };
+    }
+    if ((ticket.reentryCount || 0) >= reentryMax) {
+      return {
+        valid: false,
+        alreadyCheckedIn: true,
+        ticketNumber: ticket.ticketNumber,
+        attendeeName: ticket.attendeeName,
+        ...groupMeta,
+        message: `Re-entry limit reached (${ticket.reentryCount}/${reentryMax}). Do not admit again.`,
+      };
+    }
+    const nextAllowed = lastAt ? new Date(lastAt).getTime() + cooldownMs : now;
+    if (now < nextAllowed) {
+      return {
+        valid: false,
+        alreadyCheckedIn: true,
+        reentryTooSoon: true,
+        ticketNumber: ticket.ticketNumber,
+        attendeeName: ticket.attendeeName,
+        ...groupMeta,
+        message: `Re-entry opens at ${formatTime(new Date(nextAllowed))}.`,
+      };
+    }
+    if (!commit.value) {
+      return {
+        valid: false,
+        alreadyCheckedIn: true,
+        reentry: true,
+        ticketNumber: ticket.ticketNumber,
+        attendeeName: ticket.attendeeName,
+        tierName: ticket.tierName,
+        eventName: ev.title,
+        ...groupMeta,
+        message: `Offline check: re-entry available (${ticket.reentryCount}/${reentryMax}).`,
+      };
+    }
+
+    const nowIso = new Date(now).toISOString();
+    const nextReentryCount = (ticket.reentryCount || 0) + 1;
+    await updateOfflineManifestTicket(eventId.value, ticket.id, {
+      lastEntryAt: nowIso,
+      reentryCount: nextReentryCount,
+    });
+    manifest.value = await loadOfflineManifest(eventId.value);
+    const scanItem: QueuedOfflineScan = {
+      idempotencyKey: `${ticket.id}-${now}-${Math.random().toString(36).slice(2, 8)}`,
+      eventId: eventId.value,
+      ticketId: ticket.id,
+      ticketNumber: ticket.ticketNumber,
+      attendeeName: ticket.attendeeName,
+      scannedAt: nowIso,
+      identityConfirmed,
+    };
+    await enqueueOfflineScan(scanItem);
+    queue.value = await getOfflineSyncQueue();
+    return {
+      valid: true,
+      reentry: true,
+      ticketNumber: ticket.ticketNumber,
+      attendeeName: ticket.attendeeName,
+      tierName: ticket.tierName,
+      eventName: ev.title,
+      checkedInAt: nowIso,
+      ...groupMeta,
+      message: `Re-entry admitted offline (${nextReentryCount}/${reentryMax}) — queued to sync.`,
+    };
+  }
+
+  if (!commit.value) {
+    return {
+      valid: true,
+      alreadyCheckedIn: false,
+      ticketNumber: ticket.ticketNumber,
+      attendeeName: ticket.attendeeName,
+      tierName: ticket.tierName,
+      eventName: ev.title,
+      ...groupMeta,
+      message: 'Valid offline pass (preview only).',
+    };
+  }
+
+  const nowIso = new Date(now).toISOString();
+  await updateOfflineManifestTicket(eventId.value, ticket.id, {
+    status: 'CHECKED_IN',
+    checkedInAt: nowIso,
+    lastEntryAt: nowIso,
+  });
+  manifest.value = await loadOfflineManifest(eventId.value);
+
+  const scanItem: QueuedOfflineScan = {
+    idempotencyKey: `${ticket.id}-${now}-${Math.random().toString(36).slice(2, 8)}`,
+    eventId: eventId.value,
+    ticketId: ticket.id,
+    ticketNumber: ticket.ticketNumber,
+    attendeeName: ticket.attendeeName,
+    scannedAt: nowIso,
+    identityConfirmed,
+  };
+  await enqueueOfflineScan(scanItem);
+  queue.value = await getOfflineSyncQueue();
+
+  return {
+    valid: true,
+    alreadyCheckedIn: false,
+    ticketNumber: ticket.ticketNumber,
+    attendeeName: ticket.attendeeName,
+    tierName: ticket.tierName,
+    eventName: ev.title,
+    checkedInAt: nowIso,
+    ...groupMeta,
+    message: 'Admitted offline — queued to sync when reconnected.',
+  };
+}
+
 async function verify(code: string, identityConfirmed = false) {
   if (!eventId.value) {
     toast.error('Select the event before scanning.');
@@ -381,16 +687,8 @@ async function verify(code: string, identityConfirmed = false) {
   }
   verifying.value = true;
   result.value = null;
-  try {
-    const data = await apiRequest<any>('/tickets/verify-scan', {
-      method: 'POST',
-      body: {
-        qrCodeHash: code,
-        eventId: eventId.value,
-        commit: commit.value,
-        identityConfirmed,
-      },
-    });
+
+  const applyOutcome = (data: any) => {
     result.value = data;
     if (data.identityRequired) {
       pendingIdentity.value = { code };
@@ -400,15 +698,27 @@ async function verify(code: string, identityConfirmed = false) {
     pendingIdentity.value = null;
     recordSession(data, code);
     beep(!!data.valid);
+  };
+
+  try {
+    if (!online.value) {
+      applyOutcome(await verifyOffline(code, identityConfirmed));
+      return;
+    }
+    const data = await apiRequest<any>('/tickets/verify-scan', {
+      method: 'POST',
+      body: {
+        qrCodeHash: code,
+        eventId: eventId.value,
+        commit: commit.value,
+        identityConfirmed,
+      },
+    });
+    applyOutcome(data);
   } catch (err: any) {
     if (err?.status === 0) {
-      queue.value.push({ code, eventId: eventId.value, commit: commit.value, at: new Date().toISOString() });
-      persistQueue();
-      result.value = {
-        valid: false,
-        message: 'Network unavailable. Rotating codes cannot be verified offline — do not admit until reconnected.',
-        attendeeName: 'Offline scan queued',
-      };
+      online.value = false;
+      applyOutcome(await verifyOffline(code, identityConfirmed));
       return;
     }
     result.value = {
@@ -464,48 +774,85 @@ function persistQueue() {
 async function syncQueue() {
   if (!queue.value.length || syncing.value) return;
   syncing.value = true;
-  const pending = [...queue.value];
-  const failed: any[] = [];
-  for (const item of pending) {
-    try {
-      const data = await apiRequest<any>('/tickets/verify-scan', {
-        method: 'POST',
-        body: { qrCodeHash: item.code, eventId: item.eventId, commit: item.commit },
-      });
-      recordSession(data, item.code);
-    } catch (err: any) {
-      if (err?.status === 0) {
-        failed.push(item);
-      } else {
-        recordSession({ valid: false, message: errorMessage(err) }, item.code);
+  try {
+    const byEvent = new Map<string, QueuedOfflineScan[]>();
+    for (const item of queue.value) {
+      const list = byEvent.get(item.eventId) || [];
+      list.push(item);
+      byEvent.set(item.eventId, list);
+    }
+
+    const syncedKeys: string[] = [];
+    let conflicts = 0;
+    let admitted = 0;
+
+    for (const [evId, scans] of byEvent.entries()) {
+      try {
+        const res = await apiRequest<any>('/tickets/sync-offline-scans', {
+          method: 'POST',
+          body: { eventId: evId, scans },
+        });
+        admitted += Number(res?.admitted || 0);
+        conflicts += Number(res?.conflicts || 0);
+        for (const item of scans) {
+          syncedKeys.push(item.idempotencyKey);
+        }
+        for (const outcome of res?.results || []) {
+          if (outcome.outcome === 'conflict' || outcome.outcome === 'rejected') {
+            recent.value.unshift({
+              valid: false,
+              alreadyCheckedIn: outcome.outcome === 'conflict',
+              attendeeName: outcome.attendeeName,
+              ticketNumber: outcome.ticketNumber,
+              message: `Sync ${outcome.outcome}: ${outcome.message}`,
+              code: outcome.ticketId,
+              at: new Date().toLocaleTimeString(),
+            });
+          }
+        }
+      } catch (err: any) {
+        if (err?.status !== 0) {
+          toast.error(errorMessage(err, 'Failed to sync some offline scans.'));
+        }
       }
     }
+
+    await removeOfflineSyncedScans(syncedKeys);
+    queue.value = await getOfflineSyncQueue();
+    persistRecent();
+
+    if (eventId.value && online.value) {
+      await downloadManifest(false);
+    }
+
+    if (conflicts > 0) {
+      toast.error(`Synced ${admitted} check-in(s), ${conflicts} conflict(s) flagged in session log.`);
+    } else if (queue.value.length === 0) {
+      toast.success(`All ${admitted} offline check-in(s) synced.`);
+    }
+  } finally {
+    syncing.value = false;
   }
-  queue.value = failed;
-  persistQueue();
-  syncing.value = false;
-  toast[queue.value.length ? 'error' : 'success'](
-    queue.value.length ? `${queue.value.length} scans still pending` : 'All offline scans synced',
-  );
 }
 
 function handleOnline() {
   online.value = true;
   if (queue.value.length) syncQueue();
+  else if (eventId.value) downloadManifest(false);
 }
 
-onMounted(() => {
-  loadEvents();
+onMounted(async () => {
   online.value = navigator.onLine;
   window.addEventListener('online', handleOnline);
   window.addEventListener('offline', () => (online.value = false));
+  queue.value = await getOfflineSyncQueue();
+  await loadEvents();
   try {
-    queue.value = JSON.parse(localStorage.getItem('ticketr_scanner_queue') || '[]');
     if (eventId.value) {
       recent.value = JSON.parse(localStorage.getItem(`ticketr_scanner_recent_${eventId.value}`) || '[]');
     }
   } catch {
-    queue.value = [];
+    recent.value = [];
   }
 });
 

@@ -111,10 +111,12 @@
 
             <div v-for="tier in event.tiers" :key="tier._id" class="rounded-xl border border-line p-3.5 space-y-3">
               <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
                   <p class="text-[12.5px] font-semibold text-ink">{{ tier.name }}</p>
                   <UiBadge :value="tier.isActive ? 'ACTIVE' : 'DRAFT'" class="!text-[8px] !px-1.5 !py-0.5" />
-                  <span v-if="tier.isCoupleTicket" class="chip-lime !text-[8px] !px-1.5">Couple</span>
+                  <span v-if="(tier.passesPerUnit || 1) > 1" class="chip-lime !text-[8px] !px-1.5">
+                    {{ tier.passesPerUnit === 2 && tier.isCoupleTicket ? 'Couple · 2 passes' : `Group · ${tier.passesPerUnit} passes` }}
+                  </span>
                   <span v-if="Number(tier.markupFee) > 0" class="chip-soft !text-[8px] !px-1.5">
                     Fee {{ tier.markupFeeType === 'PERCENTAGE' ? `${tier.markupFee}%` : formatMoney(tier.markupFee) }}
                   </span>
@@ -147,8 +149,47 @@
                   />
                 </div>
                 <div>
-                  <label class="label">Capacity</label>
+                  <label class="label">Ticket format</label>
+                  <UiSelect
+                    :model-value="tierFormat(tier)"
+                    class="input !py-2.5"
+                    :disabled="(tier.soldCount || 0) > 0 || (tier.reservedCount || 0) > 0"
+                    @update:model-value="onTierFormatChange(tier, $event)"
+                  >
+                    <option value="1">Single (1 pass)</option>
+                    <option value="2">Couple (2 passes)</option>
+                    <option value="group">Group / Table (custom)</option>
+                  </UiSelect>
+                </div>
+                <div v-if="tierFormat(tier) === 'group'">
+                  <label class="label">Passes per purchase</label>
+                  <input
+                    v-model.number="tier.passesPerUnit"
+                    type="number"
+                    min="2"
+                    max="50"
+                    class="input !py-2.5"
+                    :disabled="(tier.soldCount || 0) > 0 || (tier.reservedCount || 0) > 0"
+                    @change="updateTier(tier)"
+                  />
+                </div>
+                <div>
+                  <label class="label">{{ (tier.passesPerUnit || 1) > 1 ? 'Total pass capacity' : 'Capacity' }}</label>
                   <input v-model.number="tier.capacity" type="number" :min="(tier.soldCount || 0) + (tier.reservedCount || 0) + 1" class="input !py-2.5" @change="updateTier(tier)" />
+                  <p v-if="(tier.passesPerUnit || 1) > 1" class="text-[10.5px] text-muted mt-1">
+                    {{ Math.floor((tier.capacity || 0) / (tier.passesPerUnit || 1)) }} package(s) × {{ tier.passesPerUnit }} passes
+                    <span v-if="tier.price > 0"> · {{ formatMoney(Math.round(tier.price / (tier.passesPerUnit || 1))) }}/person</span>
+                  </p>
+                </div>
+                <div v-if="(tier.passesPerUnit || 1) > 1">
+                  <label class="label">Set by # of packages</label>
+                  <input
+                    :value="Math.floor((tier.capacity || 0) / (tier.passesPerUnit || 1))"
+                    type="number"
+                    :min="Math.max(1, Math.ceil(((tier.soldCount || 0) + (tier.reservedCount || 0)) / (tier.passesPerUnit || 1)))"
+                    class="input !py-2.5"
+                    @change="setPackagesCapacity(tier, $event)"
+                  />
                 </div>
                 <div>
                   <label class="label">Max/order</label>
@@ -628,12 +669,17 @@ async function load() {
   loadError.value = '';
   try {
     const data = await apiRequest<any>(`/events/${eventId.value}`);
-    data.tiers = (data.tiers || []).map((tier: any) => ({
-      ...tier,
-      markupFee: Number(tier.markupFee) || 0,
-      markupFeeType: tier.markupFeeType || 'FLAT',
-      markupStrategy: tier.markupStrategy || 'ADD_TO_FEE',
-    }));
+    data.tiers = (data.tiers || []).map((tier: any) => {
+      const passesPerUnit = Math.max(1, Number(tier.passesPerUnit || (tier.isCoupleTicket ? 2 : 1)));
+      return {
+        ...tier,
+        passesPerUnit,
+        formatMode: passesPerUnit === 2 && tier.isCoupleTicket ? '2' : passesPerUnit > 1 ? 'group' : '1',
+        markupFee: Number(tier.markupFee) || 0,
+        markupFeeType: tier.markupFeeType || 'FLAT',
+        markupStrategy: tier.markupStrategy || 'ADD_TO_FEE',
+      };
+    });
     event.value = data;
     hydrateForm(data);
     try {
@@ -739,9 +785,41 @@ async function saveDetails() {
   }
 }
 
+function tierFormat(tier: any): '1' | '2' | 'group' {
+  if (tier.formatMode) return tier.formatMode;
+  const passes = Number(tier.passesPerUnit || (tier.isCoupleTicket ? 2 : 1));
+  if (passes === 2 && tier.isCoupleTicket) return '2';
+  return passes > 1 ? 'group' : '1';
+}
+
+function onTierFormatChange(tier: any, next: string) {
+  tier.formatMode = next;
+  if (next === '1') {
+    tier.passesPerUnit = 1;
+    tier.isCoupleTicket = false;
+  } else if (next === '2') {
+    tier.passesPerUnit = 2;
+    tier.isCoupleTicket = true;
+  } else {
+    tier.isCoupleTicket = false;
+    if (!tier.passesPerUnit || tier.passesPerUnit < 2) {
+      tier.passesPerUnit = 5;
+    }
+  }
+  updateTier(tier);
+}
+
+function setPackagesCapacity(tier: any, event: Event) {
+  const passes = Math.max(1, Number(tier.passesPerUnit || 1));
+  const packages = Math.max(1, Math.floor(Number((event.target as HTMLInputElement).value) || 1));
+  tier.capacity = packages * passes;
+  updateTier(tier);
+}
+
 async function updateTier(tier: any) {
   tierError.value = '';
   try {
+    const passesPerUnit = Math.max(1, Math.min(50, Math.floor(Number(tier.passesPerUnit) || 1)));
     await apiRequest(`/events/${eventId.value}/tiers/${tier._id}`, {
       method: 'PATCH',
       body: {
@@ -750,6 +828,12 @@ async function updateTier(tier: any) {
         capacity: Number(tier.capacity),
         maxPerPurchase: Number(tier.maxPerPurchase),
         isActive: tier.isActive === true || tier.isActive === 'true',
+        ...((tier.soldCount || 0) === 0 && (tier.reservedCount || 0) === 0
+          ? {
+              passesPerUnit,
+              isCoupleTicket: passesPerUnit === 2 && tier.formatMode === '2',
+            }
+          : {}),
       },
     });
     await load();
