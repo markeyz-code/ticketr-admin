@@ -217,6 +217,15 @@
               {{ verifying ? 'Checking…' : 'ID verified — admit' }}
             </button>
             <button v-else class="btn-primary btn-sm flex-1" type="button" @click="resetResult">Scan next</button>
+            <button
+              v-if="result.identityRequired"
+              class="btn-ghost btn-sm"
+              type="button"
+              :disabled="verifying"
+              @click="resetResult"
+            >
+              Refuse — ID mismatch
+            </button>
             <button v-if="result.alreadyCheckedIn" class="btn-ghost btn-sm" type="button" @click="showHistory = true">
               History
             </button>
