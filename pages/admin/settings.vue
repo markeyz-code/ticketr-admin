@@ -176,7 +176,17 @@
                 <p class="text-[13px] font-semibold text-ink truncate">{{ member.name }}</p>
                 <p class="text-[11px] text-muted truncate">{{ member.email }}</p>
               </div>
+              <span v-if="member.invitePending" class="chip !text-[9px] !text-amber-700 !bg-amber-50 !border-amber-200">Invite pending</span>
               <span class="chip-muted !text-[9px]">{{ member.role }}</span>
+              <button
+                v-if="member.invitePending"
+                class="btn-ghost btn-xs"
+                type="button"
+                :disabled="resendingId === member.id"
+                @click="resendInvite(member)"
+              >
+                {{ resendingId === member.id ? 'Sending…' : 'Resend link' }}
+              </button>
             </div>
           </div>
 
@@ -289,6 +299,7 @@ const payout = reactive({ bankCode: '', bankName: '', accountNumber: '', account
 const invite = reactive({ name: '', email: '', role: 'STAFF' });
 const inviteError = ref('');
 const inviting = ref(false);
+const resendingId = ref('');
 const password = reactive({ current: '', next: '', confirm: '' });
 const passwordError = ref('');
 const changingPassword = ref(false);
@@ -461,6 +472,18 @@ async function sendInvite() {
     inviteError.value = errorMessage(err);
   } finally {
     inviting.value = false;
+  }
+}
+
+async function resendInvite(member: any) {
+  resendingId.value = member.id;
+  try {
+    await apiRequest('/auth/invite/resend', { method: 'POST', body: { userId: member.id } });
+    toast.success(`New access link sent to ${member.email}`);
+  } catch (err: any) {
+    toast.error(errorMessage(err));
+  } finally {
+    resendingId.value = '';
   }
 }
 
