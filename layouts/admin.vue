@@ -103,7 +103,6 @@
               <Menu class="w-5 h-5" />
             </button>
             <div class="min-w-0">
-              <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-muted truncate">{{ sectionLabel }}</p>
               <h1 class="font-display text-[17px] sm:text-lg font-semibold text-ink leading-tight truncate">{{ pageTitle }}</h1>
             </div>
           </div>
