@@ -7,6 +7,10 @@
           <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Attendee roster</p>
           <h2 class="font-display text-xl font-semibold text-ink truncate">{{ eventInfo.title }}</h2>
           <p class="text-[12px] text-muted">{{ formatDate(eventInfo.startDate, { weekday: 'short', day: 'numeric', month: 'long' }) }} · {{ eventInfo.location }}</p>
+          <p class="mt-1 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em]" :class="realtimeConnected ? 'text-forest' : 'text-muted'">
+            <span class="w-1.5 h-1.5 rounded-full" :class="realtimeConnected ? 'bg-forest animate-pulse' : 'bg-muted/40'"></span>
+            {{ realtimeConnected ? 'Live updates on' : 'Connecting live updates…' }}
+          </p>
         </div>
         <div class="flex gap-2 shrink-0">
           <button class="btn-secondary btn-sm" type="button" :disabled="exporting" @click="exportCsv">
@@ -218,9 +222,12 @@ watch(
   },
 );
 
-async function load() {
+const realtimeTick = useState<number>('realtime-tick', () => 0);
+const realtimeConnected = useState<boolean>('realtime-connected', () => false);
+
+async function load(showLoading = true) {
   if (!props.eventId) return;
-  loading.value = true;
+  if (showLoading) loading.value = true;
   error.value = '';
   try {
     const params = new URLSearchParams({
@@ -240,9 +247,13 @@ async function load() {
     error.value = errorMessage(err);
     attendees.value = [];
   } finally {
-    loading.value = false;
+    if (showLoading) loading.value = false;
   }
 }
+
+watch(realtimeTick, () => {
+  load(false);
+});
 
 async function loadTiers() {
   try {
@@ -270,7 +281,7 @@ async function checkIn(ticket: any) {
   try {
     const data = await apiRequest<any>('/tickets/verify-scan', {
       method: 'POST',
-      body: { qrCodeHash: ticket.ticketNumber, eventId: props.eventId, commit: true },
+      body: { qrCodeHash: ticket.ticketNumber, eventId: props.eventId, commit: true, manualOverride: true },
     });
     if (data.valid) {
       toast.success('Checked in');
