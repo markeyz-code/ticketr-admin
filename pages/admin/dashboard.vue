@@ -370,6 +370,11 @@ async function load() {
   }
 }
 
+const realtimeTick = useState<number>('realtime-tick', () => 0);
+watch(realtimeTick, () => {
+  load();
+});
+
 onMounted(() => {
   hydrate();
   load();
