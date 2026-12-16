@@ -21,7 +21,7 @@
     <section v-else-if="!campaigns.length" class="surface p-10 text-center">
       <Vote class="w-9 h-9 text-muted mx-auto" />
       <h3 class="font-display text-xl font-semibold text-ink mt-3">No voting campaigns yet</h3>
-      <p class="text-sm text-muted mt-1 max-w-md mx-auto">Attach a voting campaign to an event, add categories and contestants, then share the public ballot.</p>
+      <p class="text-sm text-muted mt-1 max-w-md mx-auto">Attach a voting campaign to an event, add categories and candidates, then share the public ballot.</p>
       <button class="btn-primary btn-sm mt-5" type="button" @click="createOpen = true"><Plus class="w-4 h-4" /> Create your first ballot</button>
     </section>
 
@@ -51,7 +51,7 @@
             <p class="font-display text-lg font-semibold text-ink">{{ campaign.categories }}</p>
           </div>
           <div class="rounded-lg bg-paper border border-line p-2.5">
-            <p class="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Contestants</p>
+            <p class="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Candidates</p>
             <p class="font-display text-lg font-semibold text-ink">{{ campaign.contestants }}</p>
           </div>
         </div>

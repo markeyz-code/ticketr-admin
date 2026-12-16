@@ -36,7 +36,7 @@
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="surface p-4"><p class="text-[9px] font-bold uppercase tracking-[0.12em] text-muted">Total votes</p><p class="font-display text-2xl font-semibold text-ink mt-1">{{ data?.totalVotes || 0 }}</p></div>
         <div class="surface p-4"><p class="text-[9px] font-bold uppercase tracking-[0.12em] text-muted">Categories</p><p class="font-display text-2xl font-semibold text-ink mt-1">{{ categories.length }}</p></div>
-        <div class="surface p-4"><p class="text-[9px] font-bold uppercase tracking-[0.12em] text-muted">Contestants</p><p class="font-display text-2xl font-semibold text-ink mt-1">{{ contestantCount }}</p></div>
+        <div class="surface p-4"><p class="text-[9px] font-bold uppercase tracking-[0.12em] text-muted">Candidates</p><p class="font-display text-2xl font-semibold text-ink mt-1">{{ contestantCount }}</p></div>
         <div class="surface p-4"><p class="text-[9px] font-bold uppercase tracking-[0.12em] text-muted">Allowlist</p><p class="font-display text-2xl font-semibold text-ink mt-1">{{ campaign.allowlistCount || 0 }}</p></div>
       </div>
 
@@ -46,8 +46,8 @@
           <section class="surface p-4 sm:p-5">
             <div class="flex items-center justify-between gap-3">
               <div>
-                <h3 class="font-display text-lg font-semibold text-ink">Categories & contestants</h3>
-                <p class="text-[11.5px] text-muted mt-0.5">One ballot for each category. Contestants can be disqualified without deleting their vote history.</p>
+                <h3 class="font-display text-lg font-semibold text-ink">Categories & candidates</h3>
+                <p class="text-[11.5px] text-muted mt-0.5">One ballot for each category. Candidates can be disqualified without deleting their vote history.</p>
               </div>
               <button class="btn-secondary btn-sm" type="button" @click="openCategoryModal"><Plus class="w-3.5 h-3.5" /> Category</button>
             </div>
@@ -61,14 +61,14 @@
                 <div class="flex items-center justify-between gap-2 px-4 py-3 bg-paper/60 border-b border-line">
                   <div class="min-w-0">
                     <p class="font-semibold text-ink truncate">{{ category.title }}</p>
-                    <p class="text-[10px] text-muted">{{ category.contestants.length }} contestant{{ category.contestants.length === 1 ? '' : 's' }}</p>
+                    <p class="text-[10px] text-muted">{{ category.contestants.length }} candidate{{ category.contestants.length === 1 ? '' : 's' }}</p>
                   </div>
                   <div class="flex gap-1">
-                    <button class="btn-ghost btn-xs" type="button" @click="openContestantModal(category)"><Plus class="w-3 h-3" /> Contestant</button>
+                    <button class="btn-ghost btn-xs" type="button" @click="openContestantModal(category)"><Plus class="w-3 h-3" /> Candidate</button>
                     <button class="btn-ghost btn-xs text-coral" type="button" @click="deleteCategory(category)"><Trash2 class="w-3 h-3" /></button>
                   </div>
                 </div>
-                <div v-if="!category.contestants.length" class="px-4 py-5 text-center text-[11.5px] text-muted">No contestants yet.</div>
+                <div v-if="!category.contestants.length" class="px-4 py-5 text-center text-[11.5px] text-muted">No candidates yet.</div>
                 <div v-else class="divide-y divide-line">
                   <div v-for="(contestant, index) in category.contestants" :key="contestant.id" class="flex items-center gap-3 px-3 py-2.5">
                     <span class="mono text-[10px] text-muted w-5 text-right">{{ index + 1 }}</span>
@@ -76,7 +76,8 @@
                     <span v-else class="w-10 h-10 rounded-lg bg-paper border border-line flex items-center justify-center"><UserRound class="w-4 h-4 text-muted" /></span>
                     <div class="min-w-0 flex-1">
                       <p class="text-[12.5px] font-semibold text-ink truncate">{{ contestant.name }}</p>
-                      <p class="text-[10px] text-muted truncate">{{ contestant.voteCount ?? 0 }} votes</p>
+                      <p v-if="contestant.tagline" class="text-[10px] text-forest truncate">{{ contestant.tagline }}</p>
+                      <p class="text-[10px] text-muted truncate">{{ [contestant.department, contestant.level].filter(Boolean).join(' · ') }}{{ (contestant.department || contestant.level) ? ' · ' : '' }}{{ contestant.voteCount ?? 0 }} votes</p>
                     </div>
                     <button class="btn-ghost btn-xs" type="button" @click="openContestantModal(category, contestant)"><Pencil class="w-3 h-3" /></button>
                     <button class="btn-ghost btn-xs text-coral" type="button" @click="deleteContestant(category, contestant)"><Trash2 class="w-3 h-3" /></button>
@@ -178,15 +179,59 @@
       </template>
     </UiModal>
 
-    <UiModal :open="contestantOpen" :title="editingContestant ? 'Edit contestant' : 'Add contestant'" eyebrow="Ballot" size="md" @close="contestantOpen = false">
-      <div class="space-y-3">
-        <div><label class="label">Name</label><input v-model.trim="contestantForm.name" class="input" placeholder="Ada Nwosu" /></div>
-        <div><label class="label">Image URL</label><input v-model.trim="contestantForm.imageUrl" class="input" placeholder="https://…" /></div>
-        <div><label class="label">Bio</label><textarea v-model.trim="contestantForm.bio" rows="3" class="input resize-y" placeholder="A short introduction for voters." /></div>
+    <UiModal :open="contestantOpen" :title="editingContestant ? 'Edit candidate' : 'Add candidate'" eyebrow="Ballot" size="lg" :description="editingContestant ? 'Update this candidate profile and ballot details.' : 'Add a candidate profile to this category.'" @close="contestantOpen = false">
+      <div class="grid gap-4">
+        <div class="rounded-xl border border-line bg-paper/50 p-3.5 grid sm:grid-cols-[150px_1fr] gap-4">
+          <div class="space-y-2">
+            <div class="aspect-[4/5] rounded-lg overflow-hidden border border-line bg-paper flex items-center justify-center">
+              <img v-if="contestantForm.imageUrl" :src="contestantForm.imageUrl" alt="Candidate photo preview" class="w-full h-full object-cover" />
+              <UserRound v-else class="w-10 h-10 text-ink/20" />
+            </div>
+            <input ref="imageInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="uploadCandidateImage" />
+            <button class="btn-secondary btn-sm w-full" type="button" :disabled="uploadingImage" @click="imageInput?.click()">
+              <Upload v-if="!uploadingImage" class="w-3.5 h-3.5" /><span>{{ uploadingImage ? 'Uploading…' : 'Upload photo' }}</span>
+            </button>
+            <button v-if="contestantForm.imageUrl" class="btn-ghost btn-xs w-full text-coral" type="button" @click="contestantForm.imageUrl = ''">Remove photo</button>
+            <p class="text-[10px] text-muted text-center leading-relaxed">PNG, JPG or WEBP · max 10MB</p>
+          </div>
+
+          <div class="space-y-3 min-w-0">
+            <div v-if="activeCategoryId" class="inline-flex items-center gap-2 rounded-full bg-white border border-line px-3 py-1 text-[10px] font-semibold text-muted">
+              <Vote class="w-3 h-3 text-forest" />
+              Category: {{ categories.find((c: any) => c.id === activeCategoryId)?.title || 'Selected category' }}
+            </div>
+            <div>
+              <label class="label">Candidate name <span class="text-coral">*</span></label>
+              <input v-model.trim="contestantForm.name" type="text" class="input" placeholder="Ada Nwosu" maxlength="120" />
+            </div>
+            <div>
+              <label class="label">Tagline / slogan</label>
+              <input v-model.trim="contestantForm.tagline" type="text" class="input" placeholder="The people’s choice" maxlength="120" />
+            </div>
+            <div class="grid sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="label">Department</label>
+                <input v-model.trim="contestantForm.department" type="text" class="input" placeholder="Physiotherapy" maxlength="100" />
+              </div>
+              <div>
+                <label class="label">Level</label>
+                <input v-model.trim="contestantForm.level" type="text" class="input" placeholder="400 Level" maxlength="80" />
+              </div>
+            </div>
+            <div>
+              <label class="label">Instagram / social handle</label>
+              <input v-model.trim="contestantForm.socialHandle" type="text" class="input" placeholder="@ada.nwosu" maxlength="80" />
+            </div>
+            <div>
+              <label class="label flex items-center justify-between">Bio <span class="font-normal normal-case tracking-normal text-muted">{{ contestantForm.bio.length }}/800</span></label>
+              <textarea v-model.trim="contestantForm.bio" rows="4" class="input resize-y" maxlength="800" placeholder="A short introduction for voters." />
+            </div>
+          </div>
+        </div>
         <p v-if="modalError" class="field-error">{{ modalError }}</p>
       </div>
       <template #footer>
-        <button class="btn-primary" type="button" :disabled="modalSaving" @click="saveContestant">{{ modalSaving ? 'Saving…' : editingContestant ? 'Save changes' : 'Add contestant' }}</button>
+        <button class="btn-primary" type="button" :disabled="modalSaving || uploadingImage" @click="saveContestant">{{ modalSaving ? 'Saving…' : editingContestant ? 'Save changes' : 'Add candidate' }}</button>
         <button class="btn-secondary" type="button" @click="contestantOpen = false">Cancel</button>
       </template>
     </UiModal>
@@ -194,7 +239,7 @@
 </template>
 
 <script setup lang="ts">
-import { Activity, Copy, ExternalLink, Pencil, Plus, Trash2, UserRound, Vote } from 'lucide-vue-next';
+import { Activity, Copy, ExternalLink, Pencil, Plus, Trash2, Upload, UserRound, Vote } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
 definePageMeta({ layout: 'admin' });
@@ -222,7 +267,9 @@ const categoryForm = reactive({ title: '', description: '' });
 const contestantOpen = ref(false);
 const editingContestant = ref<any>(null);
 const activeCategoryId = ref('');
-const contestantForm = reactive({ name: '', imageUrl: '', bio: '' });
+const contestantForm = reactive({ name: '', imageUrl: '', bio: '', tagline: '', department: '', level: '', socialHandle: '' });
+const imageInput = ref<HTMLInputElement | null>(null);
+const uploadingImage = ref(false);
 
 function statusLabel(status: string) {
   return ({ DRAFT: 'Draft', LIVE: 'Live', CLOSED: 'Closed', FINALISED: 'Finalised' } as Record<string, string>)[status] || status;
@@ -341,12 +388,46 @@ function openContestantModal(category: any, contestant?: any) {
   contestantForm.name = contestant?.name || '';
   contestantForm.imageUrl = contestant?.imageUrl || '';
   contestantForm.bio = contestant?.bio || '';
+  contestantForm.tagline = contestant?.tagline || '';
+  contestantForm.department = contestant?.department || '';
+  contestantForm.level = contestant?.level || '';
+  contestantForm.socialHandle = contestant?.socialHandle || '';
   contestantOpen.value = true;
+}
+
+async function uploadCandidateImage(event: Event) {
+  modalError.value = '';
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    modalError.value = 'Upload a PNG, JPG or WEBP image.';
+    input.value = '';
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    modalError.value = 'Image must be smaller than 10MB.';
+    input.value = '';
+    return;
+  }
+  uploadingImage.value = true;
+  try {
+    const form = new FormData();
+    form.append('image', file);
+    const result = await apiRequest<any>('/voting/admin/upload-image', { method: 'POST', body: form });
+    if (!result?.url) throw new Error('No image URL returned');
+    contestantForm.imageUrl = result.url;
+  } catch (err: any) {
+    modalError.value = errorMessage(err, 'Could not upload that image.');
+  } finally {
+    uploadingImage.value = false;
+    input.value = '';
+  }
 }
 
 async function saveContestant() {
   modalError.value = '';
-  if (!contestantForm.name.trim()) return (modalError.value = 'Contestant name is required');
+  if (!contestantForm.name.trim()) return (modalError.value = 'Candidate name is required');
   modalSaving.value = true;
   try {
     if (editingContestant.value) {
@@ -367,7 +448,7 @@ async function saveContestant() {
 }
 
 async function deleteContestant(category: any, contestant: any) {
-  if (!confirm(`Delete ${contestant.name}? Contestants with votes cannot be deleted — disqualify instead.`)) return;
+  if (!confirm(`Delete ${contestant.name}? Candidates with votes cannot be deleted — disqualify instead.`)) return;
   try {
     await apiRequest(`/voting/admin/campaigns/${campaignId}/contestants/${contestant.id}`, { method: 'DELETE' });
     await load();
