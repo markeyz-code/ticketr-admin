@@ -27,6 +27,7 @@
           <a :href="publicUrl" target="_blank" rel="noopener" class="btn-secondary btn-sm" @click="guardPublic"><ExternalLink class="w-3.5 h-3.5" /> Public page</a>
           <button class="btn-secondary btn-sm" type="button" @click="copyLink"><Copy class="w-3.5 h-3.5" /> Copy link</button>
           <button class="btn-primary btn-sm" type="button" :disabled="saving" @click="saveSettings">{{ saving ? 'Saving…' : 'Save settings' }}</button>
+          <button class="btn-ghost btn-sm text-coral" type="button" @click="deleteCampaign"><Trash2 class="w-3.5 h-3.5" /> Delete campaign</button>
         </div>
       </section>
 
@@ -311,6 +312,7 @@ import { toast } from 'vue-sonner';
 definePageMeta({ layout: 'admin' });
 const route = useRoute();
 const campaignId = String(route.params.id);
+const { confirmAction } = useConfirm();
 
 const data = ref<any>(null);
 const campaign = computed(() => data.value?.campaign);
@@ -441,7 +443,15 @@ async function saveCategory() {
 }
 
 async function deleteCategory(category: any) {
-  if (!confirm(`Delete “${category.title}”?`)) return;
+  const confirmed = await confirmAction({
+    title: 'Delete category?',
+    message: `Delete the “${category.title}” category from this ballot?`,
+    detail: category.contestants.length
+      ? `This category still has ${category.contestants.length} candidate${category.contestants.length === 1 ? '' : 's'}. Remove them first before deleting the category.`
+      : 'The category and its empty ballot will be removed. This cannot be undone.',
+    confirmLabel: 'Delete category',
+  });
+  if (!confirmed) return;
   try {
     await apiRequest(`/voting/admin/campaigns/${campaignId}/categories/${category.id}`, { method: 'DELETE' });
     await load();
@@ -517,7 +527,15 @@ async function saveContestant() {
 }
 
 async function deleteContestant(category: any, contestant: any) {
-  if (!confirm(`Delete ${contestant.name}? Candidates with votes cannot be deleted — disqualify instead.`)) return;
+  const confirmed = await confirmAction({
+    title: 'Delete candidate?',
+    message: `Delete ${contestant.name} from the “${category.title}” ballot?`,
+    detail: contestant.voteCount > 0
+      ? `This candidate already has ${contestant.voteCount} vote${contestant.voteCount === 1 ? '' : 's'}. Candidates with votes cannot be deleted — disqualify them instead.`
+      : 'The candidate profile and photo will be removed. This cannot be undone.',
+    confirmLabel: 'Delete candidate',
+  });
+  if (!confirmed) return;
   try {
     await apiRequest(`/voting/admin/campaigns/${campaignId}/contestants/${contestant.id}`, { method: 'DELETE' });
     await load();
@@ -584,7 +602,13 @@ async function saveAllowlist() {
     return;
   }
   if (allowlistMode.value === 'replace' && (campaign.value?.allowlistCount || 0) > 0) {
-    if (!confirm(`Replace all ${campaign.value.allowlistCount} existing approved emails with these ${allowlistEmails.value.length} email(s)?`)) return;
+    const confirmed = await confirmAction({
+      title: 'Replace the allowlist?',
+      message: `Replace all ${campaign.value.allowlistCount} existing approved emails?`,
+      detail: `The current list will be removed and replaced with the ${allowlistEmails.value.length} new email${allowlistEmails.value.length === 1 ? '' : 's'} you entered.`,
+      confirmLabel: 'Replace allowlist',
+    });
+    if (!confirmed) return;
   }
   savingList.value = true;
   try {
@@ -613,6 +637,25 @@ function sorted(category: any) {
 function barWidth(category: any, contestant: any) {
   const max = Math.max(1, ...(category.contestants || []).map((c: any) => c.voteCount || 0));
   return Math.round(((contestant.voteCount || 0) / max) * 100);
+}
+
+async function deleteCampaign() {
+  const categoriesCount = categories.value.length;
+  const candidatesCount = contestantCount.value;
+  const confirmed = await confirmAction({
+    title: 'Delete voting campaign?',
+    message: `Delete the “${campaign.value?.title || 'voting'}” campaign?`,
+    detail: `This permanently removes the campaign, its ${categoriesCount} categor${categoriesCount === 1 ? 'y' : 'ies'}, ${candidatesCount} candidate${candidatesCount === 1 ? '' : 's'} and all vote history. The public page will stop working immediately. This cannot be undone.`,
+    confirmLabel: 'Delete campaign',
+  });
+  if (!confirmed) return;
+  try {
+    await apiRequest(`/voting/admin/campaigns/${campaignId}`, { method: 'DELETE' });
+    toast.success('Voting campaign deleted.');
+    await navigateTo('/admin/voting');
+  } catch (err: any) {
+    toast.error(errorMessage(err));
+  }
 }
 
 function guardPublic(event: MouseEvent) {

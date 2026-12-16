@@ -222,6 +222,7 @@ watch(
   },
 );
 
+const { confirmAction } = useConfirm();
 const realtimeTick = useState<number>('realtime-tick', () => 0);
 const realtimeConnected = useState<boolean>('realtime-connected', () => false);
 
@@ -276,7 +277,14 @@ async function copyCode(code: string) {
 }
 
 async function checkIn(ticket: any) {
-  if (!confirm(`Check in ${cleanAttendeeName(ticket.attendeeName)} now? This admits them at the gate.`)) return;
+  const confirmed = await confirmAction({
+    title: 'Manually check in attendee?',
+    message: `Check in ${cleanAttendeeName(ticket.attendeeName)} now?`,
+    detail: 'This admits the attendee at the gate and uses their first entry. It cannot be undone from the roster.',
+    confirmLabel: 'Check in attendee',
+    tone: 'primary',
+  });
+  if (!confirmed) return;
   rowBusy.value = ticket._id;
   try {
     const data = await apiRequest<any>('/tickets/verify-scan', {

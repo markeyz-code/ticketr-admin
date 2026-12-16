@@ -174,6 +174,18 @@
         <button class="btn-secondary" type="button" @click="confirmLogout = false">Stay signed in</button>
       </template>
     </UiModal>
+
+    <UiConfirmDialog
+      :open="confirmDialog.open"
+      :title="confirmDialog.title"
+      :message="confirmDialog.message"
+      :detail="confirmDialog.detail"
+      :confirm-label="confirmDialog.confirmLabel"
+      :cancel-label="confirmDialog.cancelLabel"
+      :tone="confirmDialog.tone"
+      @cancel="resolveConfirm(false)"
+      @confirm="resolveConfirm(true)"
+    />
   </div>
 </template>
 
@@ -203,6 +215,7 @@ import {
 const route = useRoute();
 const config = useRuntimeConfig();
 const { state, hydrate, logout } = useAuth();
+const { dialog: confirmDialog, resolveConfirm } = useConfirm();
 
 const mobileOpen = ref(false);
 const userMenu = ref(false);

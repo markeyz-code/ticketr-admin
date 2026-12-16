@@ -14,8 +14,8 @@
       <button class="btn-primary btn-sm" type="button" @click="createOpen = true"><Plus class="w-4 h-4" /> New voting campaign</button>
     </section>
 
-    <div v-if="loading" class="grid md:grid-cols-2 gap-4">
-      <div v-for="n in 2" :key="n" class="skeleton h-40" />
+    <div v-if="loading" class="surface p-5 space-y-3">
+      <div v-for="n in 4" :key="n" class="skeleton h-12" />
     </div>
 
     <section v-else-if="!campaigns.length" class="surface p-10 text-center">
@@ -25,44 +25,47 @@
       <button class="btn-primary btn-sm mt-5" type="button" @click="createOpen = true"><Plus class="w-4 h-4" /> Create your first ballot</button>
     </section>
 
-    <div v-else class="grid md:grid-cols-2 gap-4">
-      <article v-for="campaign in campaigns" :key="campaign.id" class="surface p-5 flex flex-col">
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.1em]" :class="statusClass(campaign.status)">
-                <span class="w-1.5 h-1.5 rounded-full bg-current" />{{ statusLabel(campaign.status) }}
-              </span>
-              <span class="text-[10px] font-bold uppercase tracking-[0.1em] text-muted">{{ campaign.mode === 'FREE' ? 'Free voting' : 'Paid voting' }}</span>
-            </div>
-            <h3 class="font-display text-xl font-semibold text-ink mt-2 truncate">{{ campaign.title }}</h3>
-            <p class="text-[12px] text-muted truncate">{{ campaign.event?.title || 'Event' }} · {{ formatDate(campaign.event?.startDate, { day: 'numeric', month: 'short', year: 'numeric' }) }}</p>
-          </div>
-          <span class="w-10 h-10 rounded-xl bg-paper border border-line flex items-center justify-center shrink-0"><Vote class="w-4 h-4 text-forest" /></span>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2 mt-4">
-          <div class="rounded-lg bg-paper border border-line p-2.5">
-            <p class="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Votes</p>
-            <p class="font-display text-lg font-semibold text-ink">{{ campaign.totalVotes }}</p>
-          </div>
-          <div class="rounded-lg bg-paper border border-line p-2.5">
-            <p class="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Categories</p>
-            <p class="font-display text-lg font-semibold text-ink">{{ campaign.categories }}</p>
-          </div>
-          <div class="rounded-lg bg-paper border border-line p-2.5">
-            <p class="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Candidates</p>
-            <p class="font-display text-lg font-semibold text-ink">{{ campaign.contestants }}</p>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-line">
-          <NuxtLink :to="`/admin/voting/${campaign.id}`" class="btn-primary btn-sm">Manage</NuxtLink>
-          <a :href="publicUrl(campaign)" target="_blank" rel="noopener" class="btn-secondary btn-sm" @click="guardPublic($event, campaign)"><ExternalLink class="w-3.5 h-3.5" /> Public page</a>
-          <button class="btn-ghost btn-sm" type="button" @click="copyLink(campaign)"><Copy class="w-3.5 h-3.5" /> Copy link</button>
-        </div>
-      </article>
-    </div>
+    <section v-else class="table-wrap">
+      <table class="table min-w-[880px]">
+        <thead>
+          <tr>
+            <th>Campaign</th>
+            <th>Status</th>
+            <th class="text-right">Votes</th>
+            <th class="text-right">Categories</th>
+            <th class="text-right">Candidates</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="campaign in campaigns" :key="campaign.id">
+            <td class="max-w-[320px]">
+              <p class="font-semibold text-ink truncate">{{ campaign.title }}</p>
+              <p class="text-[11px] text-muted truncate">{{ campaign.event?.title || 'Event' }} · {{ formatDate(campaign.event?.startDate, { day: 'numeric', month: 'short', year: 'numeric' }) }}</p>
+            </td>
+            <td>
+              <div class="flex flex-col items-start gap-1">
+                <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.1em]" :class="statusClass(campaign.status)">
+                  <span class="w-1.5 h-1.5 rounded-full bg-current" />{{ statusLabel(campaign.status) }}
+                </span>
+                <span class="text-[9.5px] font-bold uppercase tracking-[0.08em] text-muted">{{ campaign.mode === 'FREE' ? 'Free voting' : 'Paid voting' }}</span>
+              </div>
+            </td>
+            <td class="text-right"><span class="num text-[13px] font-semibold text-ink">{{ campaign.totalVotes }}</span></td>
+            <td class="text-right"><span class="num text-[13px] text-ink">{{ campaign.categories }}</span></td>
+            <td class="text-right"><span class="num text-[13px] text-ink">{{ campaign.contestants }}</span></td>
+            <td>
+              <div class="flex justify-end items-center gap-1">
+                <NuxtLink :to="`/admin/voting/${campaign.id}`" class="btn-primary btn-xs">Manage</NuxtLink>
+                <a :href="publicUrl(campaign)" target="_blank" rel="noopener" class="btn-secondary btn-xs" @click="guardPublic($event, campaign)"><ExternalLink class="w-3 h-3" /> Public page</a>
+                <button class="btn-ghost btn-xs" type="button" @click="copyLink(campaign)"><Copy class="w-3 h-3" /> Copy</button>
+                <button class="btn-ghost btn-xs text-coral" type="button" @click="deleteCampaign(campaign)"><Trash2 class="w-3 h-3" /> Delete</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
 
     <UiModal :open="createOpen" title="New voting campaign" eyebrow="Audience choice" size="md" @close="createOpen = false">
       <div class="space-y-3">
@@ -99,7 +102,7 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'admin' });
 
-import { Copy, ExternalLink, Plus, Vote } from 'lucide-vue-next';
+import { Copy, ExternalLink, Plus, Trash2, Vote } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
 const config = useRuntimeConfig();
@@ -111,6 +114,7 @@ const createOpen = ref(false);
 const creating = ref(false);
 const createError = ref('');
 const form = reactive({ eventId: '', title: '', description: '', coverImageUrl: '', publicResults: true });
+const { confirmAction } = useConfirm();
 
 function statusLabel(status: string) {
   return ({ DRAFT: 'Draft', LIVE: 'Live', CLOSED: 'Closed', FINALISED: 'Finalised' } as Record<string, string>)[status] || status;
@@ -170,6 +174,23 @@ function guardPublic(event: MouseEvent, campaign: any) {
   if (campaign.status === 'DRAFT') {
     event.preventDefault();
     toast.error('This campaign is still a draft. Set its status to Live and save first.');
+  }
+}
+
+async function deleteCampaign(campaign: any) {
+  const confirmed = await confirmAction({
+    title: 'Delete voting campaign?',
+    message: `Delete “${campaign.title}”?`,
+    detail: `This permanently removes the campaign, its ${campaign.categories} categor${campaign.categories === 1 ? 'y' : 'ies'}, ${campaign.contestants} candidate${campaign.contestants === 1 ? '' : 's'} and ${campaign.totalVotes} vote${campaign.totalVotes === 1 ? '' : 's'}. This cannot be undone.`,
+    confirmLabel: 'Delete campaign',
+  });
+  if (!confirmed) return;
+  try {
+    await apiRequest(`/voting/admin/campaigns/${campaign.id}`, { method: 'DELETE' });
+    toast.success('Voting campaign deleted.');
+    await load();
+  } catch (err: any) {
+    toast.error(errorMessage(err));
   }
 }
 

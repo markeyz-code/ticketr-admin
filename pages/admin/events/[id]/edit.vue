@@ -569,6 +569,7 @@ import { toast } from 'vue-sonner';
 definePageMeta({ layout: 'admin' });
 
 const route = useRoute();
+const { confirmAction } = useConfirm();
 const config = useRuntimeConfig();
 const eventId = computed(() => String(route.params.id || ''));
 
@@ -886,7 +887,13 @@ async function addTier() {
 }
 
 async function removeTier(tier: any) {
-  if (!confirm(`Delete ${tier.name}?`)) return;
+  const confirmed = await confirmAction({
+    title: 'Delete ticket tier?',
+    message: `Delete the “${tier.name}” tier?`,
+    detail: 'Only tiers with no sales can be deleted. This cannot be undone.',
+    confirmLabel: 'Delete tier',
+  });
+  if (!confirmed) return;
   tierError.value = '';
   try {
     await apiRequest(`/events/${eventId.value}/tiers/${tier._id}`, { method: 'DELETE' });
@@ -917,7 +924,13 @@ async function saveMedia(payload: Record<string, any>, message: string) {
 }
 
 async function removeCover() {
-  if (!confirm('Remove the current cover image? The first gallery image will be used if available.')) return;
+  const confirmed = await confirmAction({
+    title: 'Remove cover image?',
+    message: 'Remove the current cover image?',
+    detail: 'The first gallery image will be used if available.',
+    confirmLabel: 'Remove cover',
+  });
+  if (!confirmed) return;
   await saveMedia({ bannerUrl: '' }, 'Cover removed');
 }
 
@@ -938,7 +951,13 @@ async function moveGalleryImage(index: number, direction: number) {
 async function removeGalleryImage(index: number) {
   const images = [...(event.value?.carouselImages || [])];
   const image = images[index];
-  if (!confirm('Delete this gallery image?')) return;
+  const confirmed = await confirmAction({
+    title: 'Delete gallery image?',
+    message: 'Delete this image from the event gallery?',
+    detail: 'It will also be removed as the cover if it is currently the cover image. This cannot be undone.',
+    confirmLabel: 'Delete image',
+  });
+  if (!confirmed) return;
   images.splice(index, 1);
   await saveMedia(
     {
