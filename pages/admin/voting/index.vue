@@ -100,6 +100,8 @@
 </template>
 
 <script setup lang="ts">
+definePageMeta({ layout: 'admin' });
+
 import { Copy, ExternalLink, Plus, Vote } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
