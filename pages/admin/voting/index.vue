@@ -81,10 +81,7 @@
           <label class="label">Short description</label>
           <textarea v-model.trim="form.description" rows="3" class="input resize-y" placeholder="Vote for the people who made the year unforgettable." />
         </div>
-        <div>
-          <label class="label">Cover image URL <span class="text-muted font-normal">(optional)</span></label>
-          <input v-model.trim="form.coverImageUrl" type="url" class="input" placeholder="https://…" />
-        </div>
+        <UiImageUpload v-model="form.coverImageUrl" label="Cover image" hint="Optional. PNG, JPG or WEBP · max 10MB." />
         <label class="flex items-start gap-2.5 text-[12.5px] text-ink cursor-pointer">
           <input v-model="form.publicResults" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-line text-forest focus:ring-forest" />
           <span>Show live results to voters<span class="block text-[11px] text-muted">Turn off for a reveal-night result.</span></span>

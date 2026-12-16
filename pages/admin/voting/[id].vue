@@ -123,7 +123,7 @@
             <h3 class="font-display text-lg font-semibold text-ink">Campaign settings</h3>
             <div><label class="label">Title</label><input v-model.trim="form.title" class="input !py-2.5" /></div>
             <div><label class="label">Description</label><textarea v-model.trim="form.description" rows="4" class="input !py-2.5 resize-y" /></div>
-            <div><label class="label">Cover image URL</label><input v-model.trim="form.coverImageUrl" class="input !py-2.5" placeholder="https://…" /></div>
+            <UiImageUpload v-model="form.coverImageUrl" label="Cover image" hint="PNG, JPG or WEBP · max 10MB." />
             <div class="grid grid-cols-2 gap-2">
               <div><label class="label">Opens</label><input v-model="form.opensAt" type="datetime-local" class="input !py-2.5" /></div>
               <div><label class="label">Closes</label><input v-model="form.closesAt" type="datetime-local" class="input !py-2.5" /></div>
@@ -145,17 +145,82 @@
           </section>
 
           <section class="surface p-4 sm:p-5 space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="font-display text-lg font-semibold text-ink">Allowlist</h3>
-              <span class="text-[10px] font-bold uppercase tracking-[0.1em] text-muted">{{ campaign.allowlistCount || 0 }} emails</span>
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-display text-lg font-semibold text-ink">Allowlist</h3>
+                <p class="text-[10.5px] text-muted mt-0.5">{{ campaign.allowlistCount || 0 }} existing approved email{{ (campaign.allowlistCount || 0) === 1 ? '' : 's' }}</p>
+              </div>
+              <span class="rounded-full bg-paper border border-line px-2.5 py-1 text-[10px] font-bold text-muted">HASHED</span>
             </div>
             <label class="flex items-start gap-2 text-[12px] text-ink cursor-pointer">
               <input v-model="form.allowlistEnabled" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-line text-forest focus:ring-forest" />
               <span>Only approved emails can vote</span>
             </label>
-            <textarea v-model="allowlistText" rows="5" class="input !py-2.5 resize-y mono !text-[11.5px]" placeholder="one@email.com&#10;two@email.com" />
-            <button class="btn-secondary w-full" type="button" :disabled="savingList" @click="saveAllowlist">{{ savingList ? 'Saving…' : 'Save allowlist' }}</button>
-            <p class="text-[10.5px] text-muted">Paste up to 5,000 emails. Emails are hashed on the server.</p>
+
+            <div class="space-y-2">
+              <div class="flex gap-2">
+                <input
+                  v-model="allowlistInput"
+                  type="text"
+                  class="input !py-2.5 min-w-0"
+                  placeholder="Type or paste emails…"
+                  autocomplete="off"
+                  @keydown="onAllowlistKeydown"
+                  @paste="onAllowlistPaste"
+                />
+                <button class="btn-secondary btn-sm shrink-0" type="button" :disabled="!allowlistInput.trim()" @click="commitAllowlist()">Add</button>
+              </div>
+              <p class="text-[10px] text-muted">Separate multiple emails with commas, spaces or new lines. Gmail dots and +aliases are treated as duplicates.</p>
+
+              <div v-if="allowlistEmails.length" class="rounded-xl border border-line bg-paper/40 p-2.5">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[10px] font-bold uppercase tracking-[0.1em] text-forest">{{ allowlistEmails.length }} new email{{ allowlistEmails.length === 1 ? '' : 's' }}</span>
+                  <button class="text-[10px] font-semibold text-muted hover:text-coral" type="button" @click="allowlistEmails = []">Clear</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+                  <span v-for="email in allowlistEmails.slice(0, 200)" :key="email" class="inline-flex items-center gap-1 rounded-full border border-line bg-white pl-2.5 pr-1 py-1 text-[10px] text-ink">
+                    {{ email }}
+                    <button class="rounded-full p-0.5 text-muted hover:text-coral" type="button" aria-label="Remove email" @click="removeAllowlistEmail(email)"><X class="w-3 h-3" /></button>
+                  </span>
+                </div>
+                <p v-if="allowlistEmails.length > 200" class="text-[10px] text-muted mt-2">+{{ allowlistEmails.length - 200 }} more</p>
+              </div>
+
+              <div v-if="allowlistInvalid.length" class="rounded-xl border border-coral/30 bg-coral/5 p-2.5">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <span class="text-[10px] font-bold text-coral">{{ allowlistInvalid.length }} invalid entr{{ allowlistInvalid.length === 1 ? 'y' : 'ies' }} — not added</span>
+                  <button class="text-[10px] font-semibold text-coral hover:underline" type="button" @click="allowlistInvalid = []">Clear</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <span v-for="entry in allowlistInvalid.slice(0, 20)" :key="entry" class="inline-flex items-center gap-1 rounded-full border border-coral/30 bg-white px-2 py-0.5 text-[10px] text-coral">
+                    {{ entry }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="rounded-xl border border-line p-2.5 space-y-2">
+                <label class="flex items-start gap-2 text-[11.5px] text-ink cursor-pointer">
+                  <input v-model="allowlistMode" type="radio" value="append" class="mt-0.5 accent-forest" />
+                  <span>Add to the existing allowlist</span>
+                </label>
+                <label class="flex items-start gap-2 text-[11.5px] text-ink cursor-pointer">
+                  <input v-model="allowlistMode" type="radio" value="replace" class="mt-0.5 accent-forest" />
+                  <span>Replace the entire allowlist</span>
+                </label>
+                <p v-if="allowlistMode === 'replace' && (campaign.allowlistCount || 0) > 0" class="text-[10px] text-coral">This will remove all {{ campaign.allowlistCount }} existing approved emails.</p>
+                <p class="text-[10px] text-muted">Existing addresses are stored as hashes for privacy and cannot be displayed.</p>
+              </div>
+
+              <button
+                class="btn-primary w-full"
+                type="button"
+                :disabled="savingList || allowlistInvalid.length > 0 || (allowlistMode === 'append' && !allowlistEmails.length)"
+                @click="saveAllowlist"
+              >
+                {{ savingList ? 'Saving…' : allowlistMode === 'replace' ? `Replace allowlist with ${allowlistEmails.length}` : `Add ${allowlistEmails.length} email${allowlistEmails.length === 1 ? '' : 's'}` }}
+              </button>
+              <p class="text-[10px] text-muted">Paste up to 5,000 emails. Emails are hashed on the server.</p>
+            </div>
           </section>
 
           <section class="surface p-4 sm:p-5">
@@ -239,7 +304,7 @@
 </template>
 
 <script setup lang="ts">
-import { Activity, Copy, ExternalLink, Pencil, Plus, Trash2, Upload, UserRound, Vote } from 'lucide-vue-next';
+import { Activity, Copy, ExternalLink, Pencil, Plus, Trash2, Upload, UserRound, Vote, X } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
 definePageMeta({ layout: 'admin' });
@@ -257,7 +322,10 @@ const saveError = ref('');
 const flash = ref('');
 const publicUrl = ref('');
 const savingList = ref(false);
-const allowlistText = ref('');
+const allowlistInput = ref('');
+const allowlistEmails = ref<string[]>([]);
+const allowlistInvalid = ref<string[]>([]);
+const allowlistMode = ref<'append' | 'replace'>('append');
 const modalError = ref('');
 const modalSaving = ref(false);
 
@@ -457,12 +525,78 @@ async function deleteContestant(category: any, contestant: any) {
   }
 }
 
+function normalizeAllowlistEmail(raw: string) {
+  const clean = String(raw || '').trim().replace(/^mailto:/i, '');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return '';
+  const [local, domain] = clean.toLowerCase().split('@');
+  if (!local || !domain) return '';
+  if (domain === 'gmail.com' || domain === 'googlemail.com') {
+    return `${local.split('+')[0].replace(/\./g, '')}@gmail.com`;
+  }
+  return `${local.split('+')[0]}@${domain}`;
+}
+
+function commitAllowlist(raw = allowlistInput.value) {
+  const tokens = String(raw || '').split(/[\s,;]+/).map((value) => value.trim()).filter(Boolean);
+  const existingKeys = new Set(allowlistEmails.value.map(normalizeAllowlistEmail));
+  const invalidKeys = new Set(allowlistInvalid.value);
+  for (const token of tokens) {
+    const clean = token.replace(/^mailto:/i, '');
+    const key = normalizeAllowlistEmail(clean);
+    if (!key) {
+      if (!invalidKeys.has(clean)) {
+        allowlistInvalid.value.push(clean);
+        invalidKeys.add(clean);
+      }
+      continue;
+    }
+    if (existingKeys.has(key)) continue;
+    allowlistEmails.value.push(clean.toLowerCase());
+    existingKeys.add(key);
+  }
+  allowlistInput.value = '';
+}
+
+function onAllowlistKeydown(event: KeyboardEvent) {
+  if (event.key === 'Enter' || event.key === ',' || event.key === ';') {
+    event.preventDefault();
+    commitAllowlist();
+  } else if (event.key === 'Backspace' && !allowlistInput.value && allowlistEmails.value.length) {
+    allowlistEmails.value.pop();
+  }
+}
+
+function onAllowlistPaste(event: ClipboardEvent) {
+  const pasted = event.clipboardData?.getData('text') || '';
+  if (!pasted) return;
+  event.preventDefault();
+  commitAllowlist(`${allowlistInput.value} ${pasted}`);
+}
+
+function removeAllowlistEmail(email: string) {
+  allowlistEmails.value = allowlistEmails.value.filter((entry) => entry !== email);
+}
+
 async function saveAllowlist() {
+  if (allowlistInvalid.value.length) {
+    toast.error('Fix or clear the invalid email entries first.');
+    return;
+  }
+  if (allowlistMode.value === 'replace' && (campaign.value?.allowlistCount || 0) > 0) {
+    if (!confirm(`Replace all ${campaign.value.allowlistCount} existing approved emails with these ${allowlistEmails.value.length} email(s)?`)) return;
+  }
   savingList.value = true;
   try {
-    const emails = allowlistText.value.split(/[\s,;]+/).map((email) => email.trim()).filter(Boolean);
-    await apiRequest(`/voting/admin/campaigns/${campaignId}/allowlist`, { method: 'POST', body: { emails } });
-    toast.success('Allowlist saved.');
+    const result = await apiRequest<any>(`/voting/admin/campaigns/${campaignId}/allowlist`, {
+      method: 'POST',
+      body: { emails: allowlistEmails.value, mode: allowlistMode.value },
+    });
+    const added = result?.added ?? allowlistEmails.value.length;
+    toast.success(allowlistMode.value === 'replace' ? 'Allowlist replaced.' : `${added} email${added === 1 ? '' : 's'} added to allowlist.`);
+    allowlistEmails.value = [];
+    allowlistInvalid.value = [];
+    allowlistInput.value = '';
+    allowlistMode.value = 'append';
     await load();
   } catch (err: any) {
     toast.error(errorMessage(err));
