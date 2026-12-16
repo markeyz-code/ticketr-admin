@@ -24,12 +24,13 @@
           </div>
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
-          <a :href="publicUrl" target="_blank" rel="noopener" class="btn-secondary btn-sm"><ExternalLink class="w-3.5 h-3.5" /> Public page</a>
+          <a :href="publicUrl" target="_blank" rel="noopener" class="btn-secondary btn-sm" @click="guardPublic"><ExternalLink class="w-3.5 h-3.5" /> Public page</a>
           <button class="btn-secondary btn-sm" type="button" @click="copyLink"><Copy class="w-3.5 h-3.5" /> Copy link</button>
           <button class="btn-primary btn-sm" type="button" :disabled="saving" @click="saveSettings">{{ saving ? 'Saving…' : 'Save settings' }}</button>
         </div>
       </section>
 
+      <p v-if="campaign.status === 'DRAFT'" class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-[12px] font-medium text-amber-900">This campaign is still a draft. The public page activates once you set the status to Live and save.</p>
       <p v-if="flash" class="rounded-xl bg-forest/10 border border-forest/20 px-4 py-3 text-[12px] font-medium text-forest">{{ flash }}</p>
       <p v-if="saveError" class="rounded-xl bg-coral/10 border border-coral/20 px-4 py-3 text-[12px] font-medium text-coral">{{ saveError }}</p>
 
@@ -612,6 +613,13 @@ function sorted(category: any) {
 function barWidth(category: any, contestant: any) {
   const max = Math.max(1, ...(category.contestants || []).map((c: any) => c.voteCount || 0));
   return Math.round(((contestant.voteCount || 0) / max) * 100);
+}
+
+function guardPublic(event: MouseEvent) {
+  if (campaign.value?.status === 'DRAFT') {
+    event.preventDefault();
+    toast.error('Set this campaign to Live and save before opening the public page.');
+  }
 }
 
 async function copyLink() {

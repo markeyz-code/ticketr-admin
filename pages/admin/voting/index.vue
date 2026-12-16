@@ -58,7 +58,7 @@
 
         <div class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-line">
           <NuxtLink :to="`/admin/voting/${campaign.id}`" class="btn-primary btn-sm">Manage</NuxtLink>
-          <a :href="publicUrl(campaign)" target="_blank" rel="noopener" class="btn-secondary btn-sm"><ExternalLink class="w-3.5 h-3.5" /> Public page</a>
+          <a :href="publicUrl(campaign)" target="_blank" rel="noopener" class="btn-secondary btn-sm" @click="guardPublic($event, campaign)"><ExternalLink class="w-3.5 h-3.5" /> Public page</a>
           <button class="btn-ghost btn-sm" type="button" @click="copyLink(campaign)"><Copy class="w-3.5 h-3.5" /> Copy link</button>
         </div>
       </article>
@@ -163,6 +163,13 @@ async function createCampaign() {
     createError.value = errorMessage(err);
   } finally {
     creating.value = false;
+  }
+}
+
+function guardPublic(event: MouseEvent, campaign: any) {
+  if (campaign.status === 'DRAFT') {
+    event.preventDefault();
+    toast.error('This campaign is still a draft. Set its status to Live and save first.');
   }
 }
 
